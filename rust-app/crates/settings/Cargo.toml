@@ -1,0 +1,11 @@
+[package]
+name = "metrolist-settings"
+description = "Settings model, persistence and migration from the Kotlin original"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+metrolist-core.workspace = true

@@ -1,0 +1,101 @@
+# FEATURE_PARITY — Funktionsparität Linux/Windows
+
+Stand: Session 2026-12-29, Original-Commit `37b42e293d8c0d0b697ca0c9ff589d97c93f9269` (appVersion 14.2.1).
+**Gesamtstatus: Inventar vollständig (8 Bereiche, `docs/inventory/`), Implementierung noch nicht begonnen — außer Workspace-Skelett und Basis-Domänenmodellen.**
+
+Status-Legende: ✅ implementiert + verifiziert · 🟡 Skelett/teilweise · ❌ nicht begonnen · ⚠️ blockiert/Klärungsbedarf
+
+## 1. UI, Navigation, Theme, Icons, Ressourcen (Beleg: `docs/inventory/navigation.md`, `theme.md`)
+
+| Funktion | Status | Nachweis/Anmerkung |
+|---|---|---|
+| Workspace-Skelett mit Slint-Fenster (1280×800) | 🟡 | `crates/ui/ui/app-window.slint`, `crates/app/src/main.rs`; kompiliert, noch kein Original-Layout |
+| Domänenbasis-Modelle (Track, RepeatMode, PlayerStatus) + Tests | 🟡 | `crates/core/src/model.rs` (4 Tests grün); Abgleich mit `SongItem` (35+ Felder) ausstehend |
+| Alle 44 Routen aus `Screen.kt` (31 Objects + 13 Data Classes) | ❌ | Liste in `navigation.md`; inkl. Saved-State-Persistenz-Vertrag |
+| Desktop-Tabs Home/Library/History/Statistics/Listen Together: Reihenfolge, Icons (Outlined/Selected), Sichtbarkeit, Sidebar-Editor (Drag-Reorder + Checkboxen) | ❌ | `navigation.md` (Icons/Strings exakt dokumentiert) |
+| Search, Player (Bottom/Focused/Fullscreen), Miniplayer (eigenes Fenster), Queue-Pane, Lyrics-Pane, Settings-Overlay | ❌ | Desktop nutzt Overlays statt Routen — Paradigmen-Entscheidung offen (`ARCHITECTURE.md`) |
+| Back/Forward/Refresh, Menüleiste, Shortcuts-Overlay, dockbare Panes mit Resize | ❌ | `navigation.md` |
+| Material 3 Expressive: Dynamic Color (material-kolor SPEC_2025, 9 Paletten-Stile), Artwork-Seed-Farben | ⚠️ | Größter Theme-Block: material-color-utilities-Port fehlt (`theme.md`) |
+| Light/Dark/**Pure Black** (Transformation), Legibility-Fallback (4.0/2.5) | ❌ | Spezifikation in `theme.md` |
+| Typografie (15 Styles, exakte Werte), Shapes (16/20/24/28/32dp + expressive, ComponentShapes), MdSpacing (4/8/16/24/32/48) | ❌ | Werte in `theme.md` dokumentiert |
+| Motion (MotionScheme.expressive, 8-Step-Farbanimation, Reduced Motion), ExpressiveMiniPlayer (64dp, Squircle-Shape, Wavy-Progress) | ❌ | `theme.md` |
+| Icons: 209 ImageVectors (Filled 73/Outlined 85/Rounded 16/Brand 7/AutoMirrored 24/SongStatus 4), 960-Viewport, Y-Flip, RTL-autoMirror | ❌ | Generator `scripts/generate_material_symbols.py` als Quelle |
+| Lokalisierung: 3166 Strings, 50 Plurals, 61 Locales, Legacy-Codes, `translatable="false"`, Format-Args | ❌ | CLDR-Plural-Engine + BCP-47-Mapping nötig (`theme.md`) |
+| Adaptive Navigation (Breakpoints, Rail/Floating/Slim/Short), Predictive Back, Shared-Element-Transitions | ⚠️ | Keine Slint-Entsprechung für Morphs/Predictive Back |
+
+## 2. Modelle, Datenbank, Settings, Backup, Import (Beleg: `docs/inventory/data.md`)
+
+| Funktion | Status | Nachweis/Anmerkung |
+|---|---|---|
+| Datenbank: 27 Entities, 3 Views, DAOs, `DATABASE_VERSION=73` | ❌ | Room-Schemas `shared/schemas/36–73.json` als Migrationsvorlage |
+| Migrationen 36→73 (37 Stück, SQL + Kotlin-Logik, Recovery-Tabellen) | ❌ | 15 Desktop-Migrationstests + `HistoricalDatabaseFixture` als Spezifikation |
+| Downgrade-Schutz, Backup-Restore ab Version 1 oder 36..73 | ❌ | `data.md` |
+| Settings: ~250 Keys, ~465 Delegates, Typ-Registry, Ordinal-Enums | ❌ | `PreferenceKeys.kt`-Inventar in `data.md` |
+| Settings-Persistenz: `settings.properties` (Properties-Semantik), Blobs, atomare Writes, XDG-/Windows-Pfade, Portable Mode | ❌ | Pfade verifiziert (`desktop.md`) |
+| Secret Stores: Windows DPAPI, Linux libsecret, (macOS MLSK1) | ❌ | Formate/Attribute exakt dokumentiert; Bestandsdateien müssen lesbar bleiben |
+| Legacy-Settings-Migrationen (Aliase, DataStore, `preferences_pb`) | ❌ | `LegacySettingsMigrationTest` als Spezifikation |
+| Backup: ZIP v2 (Manifest/Settings/DB), Limits, Validierung (integrity_check, Identity-Hash, Trigger-Whitelist) | ❌ | `BackupFormatTest`/`BackupDatabaseValidationTest` als Spezifikation |
+| Backup-Restore-Manager Desktop (Staging, Credential-Rollback, Auto-Backup max 10 ZIPs) | ❌ | `desktop.md` |
+| Fremdimporte: InnerTune/ViMusic/Kreate/SimpMusic/Prism/BitChord | ❌ | inkl. XXE-Härtung (`data.md`) |
+| Playlist-Import: Universal-Parser (JSON/M3U/CSV/Text/YT-URLs), Provider-URL-Importer (Spotify/Apple/Deezer/Tidal/Amazon), Auth-Library-Importer | ❌ | `data.md`; Spotify-hartcodierte Client-ID rechtlich prüfen |
+| Modelle: `YTItem`-Hierarchie, `SongItem` (35+ Felder), Lyrics-Modelle, VideoType | 🟡 | Basis in `core` angelegt, vollständiger Abgleich ausstehend |
+
+## 3. YouTube/InnerTube, Lyrics, Music Recognition (Beleg: `docs/inventory/youtube.md`)
+
+| Funktion | Status | Nachweis/Anmerkung |
+|---|---|---|
+| InnerTube-Client (Suche, Browse, Player/Streams, Library, History, Playlists, Likes, Uploads, Radio, Tracking) | ⚠️ | **InnerTubeX-Nachbau nötig** (extern, Commit-gepinnt `9470423…`); Remote-Cipher-Konfig (`faraday`) |
+| Anonyme Nutzung (signed-out, Visitor-Data) | ❌ | Fixtures vorhanden (`resources/youtube/*.json`); Live-Tests nur opt-in |
+| Cookie-Auth (SAPISID/visitorData/dataSyncId, Session-Maschine, Brand-Accounts) | ❌ | NIEMALS als live verifiziert darstellen; Mock/Fixture-Tests Pflicht |
+| PoToken/BotGuard (WebView-Minting) | ⚠️ | **Konflikt mit "kein WebView"-Constraint — Klärungsbedarf** (`ARCHITECTURE.md` §5.2) |
+| Stream-Resolution (HLS, Client-Fallback, Cooldowns, SABR) | ⚠️ | SABR proprietär in InnerTubeX |
+| Lyrics: 12 Provider, MLX-Format (Parser/Builder/Editor/Retimer), LRC/TTML, Romanisierung | ❌ | Parser-Tests als Spezifikation; Scope-Entscheidung Provider-Umfang offen |
+| Lyrics-KI-Übersetzung (~15 Provider) | ❌ | `youtube.md` |
+| Music Recognition (Shazam, eigener FFT-Signatur-Generator) | ❌ | Signatur-Generator gut portierbar, Test vorhanden |
+| Scrobble-APIs: Last.fm (signiert), ListenBrainz, Sonosphere, Teal.fm | ❌ | `youtube.md`/`social.md` |
+| Netzwerk-Härtung: Offline-Guard, Bounded Responses, SSRF-DNS-Schutz, Windows-Trust-Store/NTLM-Proxy | ❌ | `youtube.md` |
+| Animated Artwork (iTunes/Apple-HLS), Music-Video-Matching | ❌ | `youtube.md` |
+
+## 4. Playback, Audio, Video, Downloads, Casting (Beleg: `docs/inventory/playback.md`)
+
+| Funktion | Status | Nachweis/Anmerkung |
+|---|---|---|
+| Player-Engine (Desktop: eigene FFmpeg-Pipeline, Gapless, Preload, Recovery) | ⚠️ | Rust-Engine-Wahl offen (`ffmpeg-next`/Symphonia) |
+| Queue (Shuffle, Undo, Snapshots, Checkpoint-Persistenz), Repeat/Sleep Timer (15 min, Fade, Live-Pause) | ❌ | Common-Logik gut portierbar; **keine Original-Tests** → Golden-Tests nötig |
+| Crossfade (Equal-Power, 15s), LUFS-Normalisierung, Equalizer (RBJ-Biquads, 11 Presets, JSON-Persistenz, AutoEq-Import) | ❌ | DSP portierbar |
+| Video-Wiedergabe (hwaccel, Farbräume, Stats), Animated Covers | ❌ | `playback.md` |
+| Downloads (SABR-Download, Pre-Cache, DirectPlaybackCache, `$XDG_DATA_HOME/metrolist/downloads`) | ❌ | Speicherorte verifiziert |
+| Casting: Google Cast (eigene OpenScreen-Impl.), DLNA/UPnP (eigene Impl., XML-gehärtet), FCAST, Sonos, **Sendspin** (Noise/CPace/eigener FLAC-Encoder), Cast-Proxy | ❌ | Protokolle durch `CastProtocolTest`/`DlnaXmlContract`/`SendspinCryptoTest`/`SendspinFlacTest` spezifiziert |
+| SponsorBlock, Silence-Skip, Pause-on-Mute, Audio-Spektrum | ❌ | `playback.md` |
+| Automix (Beat-matching, nur Linux Desktop) | ⚠️ | hängt an externem beatweave (ONNX) — Klärungsbedarf |
+| Player-UI (PlayerScreen 3815 Z., QueueScreen 2093 Z., Fullscreen, Miniplayer) | ❌ | komplette Slint-Neuentwicklung |
+| MPRIS/SMTC/Media-Keys, Tray, Single Instance | ❌ | liegen in `desktopApp` (`desktop.md`); Nucleus-Ersatz nötig |
+
+## 5. Listen Together, Scrobbling, Discord, Device Connect, Updates, Remote API, Packaging (Beleg: `docs/inventory/social.md`, `desktop.md`)
+
+| Funktion | Status | Nachweis/Anmerkung |
+|---|---|---|
+| Listen Together (WebSocket, Protobuf-Codec, Host/Guest, Playback-Sync, Uhr-Sync/Drift, Buffer-Barrieren, Suggestions, Reconnect, Moderation, Invite-Links) | ❌ | Wire-Format aus `PortableMessageCodec.kt` + Hex-Vektoren rekonstruierbar; `.proto`-Submodule leer |
+| Scrobbling (4 Provider, Schwellen, Now Playing, Offline-Pending + Retry-Backoff, Last.fm-Fehler-9-Logik) | ❌ | **keine Original-Tests** → Golden-Tests nötig |
+| Discord Presence (Gateway-WebSocket, OAuth2-PKCE, OP-Codes, Activity-Templates, External-Assets, 5s-Intervall) | ❌ | User-Token-Gateway (kein RPC-IPC); URL-Scheme `metrolist-auth://` weiter nötig |
+| Device Connect (LAN-Protokoll, ECDH/AES-GCM/eigene HKDF-Variante, SAS-Pairing, mDNS, Playback-Sync, Scrobble-Handoff) | ❌ | Krypto-Vektoren vorhanden; wire-kompatibel bleiben |
+| Musiclink (Spotify/Apple-Link-Parsing + anonymer Resolver) | ❌ | `social.md` |
+| Updates (GitHub Releases, Semver, Nightly-Digest; Windows-In-App-Installation via externem MetrolistManager, SHA-256) | ❌ | Registry-/install.json-Vertrag einhalten oder eigenen Updater bauen; **keine Signaturprüfung im Original-shared-Code erkennbar** |
+| Remote API + MCP (Port 8765, ~37 Operationen, Bearer-Hash-Auth, Origin-Ablehnung) | ❌ | sicherheitsrelevant exakt portieren |
+| Packaging (AppImage+zsync, Windows ZIP/Installer, Flatpak, AUR, Nix, brew, winget) | ❌ | auf native Binaries umstellen; Templates wiederverwendbar |
+| CI (23 Original-Workflows) | 🟡 | `rust-ci.yml` neu angelegt (fmt/clippy/test + 4-Ziel-Build-Matrix); Original-Workflows unangetastet |
+
+## 6. Querschnitt (Beleg: `docs/inventory/tests.md`)
+
+| Funktion | Status | Nachweis/Anmerkung |
+|---|---|---|
+| Test-Suite des Originals als Spezifikation (96 Dateien, 869 @Test) | ❌ | schrittweise nach Rust portieren (gleiche Fixtures) |
+| Fixtures (SQL/JSON/HTML/WebM/M4A/TS/gmd) inkl. Provenienz | ❌ | 1:1 übernehmbar; NOTICE/CC0-Pflege weiterführen |
+| Test-Isolation (temporaere XDG-Verzeichnisse, gemockte Secret Stores) | ❌ | nachbauen |
+| Live-Tests (InnerTube/SABR/Spotify/Lyrics) | ❌ | als Env-gesteuerte, default-deaktivierte Tests; niemals in CI |
+
+##summary
+
+- **Implementiert und verifiziert**: nur Workspace-Skelett (8 Crates), Slint-Fenster, Basis-Modelle mit 4 Unit-Tests, CI-Workflow. fmt/clippy/test/release-build auf Linux x86_64 grün (Befehle in `MIGRATION.md`).
+- **Alles andere**: ❌ nicht begonnen oder ⚠️ blockiert/Klärungsbedarf. Kein Feature wird als fertig dargestellt.
+- **Klärungsbedarf vor Weiterimplementierung**: (1) PoToken/WebView-Konflikt, (2) Baseline-Screenshots des Originals (Java 25 fehlt, siehe `VISUAL_DIFFS.md`), (3) FFmpeg-Engine-Wahl, (4) Automix/beatweave, (5) Umfang Lyrics-Provider und KI-Übersetzung.

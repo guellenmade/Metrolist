@@ -1,0 +1,20 @@
+// Copyright (C) 2026 Metrolist contributors
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// Initial application shell. The full Material-3-Expressive theme and all
+// screens are ported incrementally; see rust-app/FEATURE_PARITY.md.
+
+export component AppWindow inherits Window {
+    title: "Metrolist";
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    background: #1b1b1f;
+
+    Text {
+        text: "Metrolist";
+        color: #e6e1e5;
+        font-size: 28px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}

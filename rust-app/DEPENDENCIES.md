@@ -1,0 +1,58 @@
+# DEPENDENCIES — Rust-Abhängigkeiten des Rewrites
+
+Stand: Session 2026-12-29. Pflicht laut Auftrag: Jede native Bibliothek/FFI und jede neue Abhängigkeit mit **Zweck, Pflegezustand, Zielplattformen und GPLv3-Kompatibilität** dokumentieren.
+
+## 1. Aktuell eingebundene Abhängigkeiten (Workspace-Skelett)
+
+| Paket | Version | Zweck | Lizenz | Plattformen | GPLv3-kompatibel | Pflegezustand |
+|---|---|---|---|---|---|---|
+| `slint` | 1.19.1 | UI-Toolkit (Runtime, winit-Backend, Software-Renderer) | `GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0` — wir nutzen die **GPL-3.0-only**-Option | Linux x86_64/ARM64, Windows x86_64/ARM64, macOS | **Ja** (GPL-3.0-only-Option) | Aktiv gepflegt (Releases 2026) |
+| `slint-build` | 1.19.1 | Compile-Zeit: `.slint`→Rust-Codegenerierung | wie `slint` | alle | **Ja** | Aktiv gepflegt |
+
+Features von `slint`: `std`, `backend-winit`, `renderer-software` (tiny-skia, pure Rust — keine GPU/System-GL-Abhängigkeit, CI-freundlich), `compat-1-18` (von Slint 1.19 zwingend verlangt).
+
+Transitive Abhängigkeiten (Auszug, vollständiger Baum via `cargo tree`): `i-slint-core`, `i-slint-backend-winit`, `i-slint-renderer-software`, `winit`, `tiny-skia`, `fontdb`, `rustls`/`webpki` (via winit-abhängige Crates), `windows-sys` (Windows-Ziel). **Vor produktiver Nutzung ist ein vollständiges Lizenz-Audit des transitiven Baums nötig** (Werkzeug-Empfehlung: `cargo deny` mit `advisories`/`licenses`-Konfiguration; noch nicht eingerichtet — offener Punkt).
+
+Eigene Crates: `metrolist-{app,core,ui,settings,db,backup,youtube,playback}` — GPL-3.0-only (wie das Gesamtprojekt), `license = "GPL-3.0-only"` in allen Manifesten.
+
+## 2. Geplante Abhängigkeiten (noch nicht eingebunden — Vorab-Bewertung)
+
+Jede Aufnahme erfolgt erst nach Prüfung von Zweck, Pflegezustand, Zielplattformen und Lizenz. Vorab-Recherche ( ohne verbindliche Zusage):
+
+| Bedürfnis (Beleg) | Kandidaten | Lizenz (typisch) | Plattformen | Anmerkung |
+|---|---|---|---|---|
+| SQLite mit Migrationen (`data.md`) | `rusqlite` (bundled) | MIT | alle vier | Room-Schemas 36–73 nachbauen |
+| HTTP/WS-Client (`youtube.md`, `social.md`) | `reqwest` + `tokio-tungstenite` | MIT/Apache-2.0 | alle vier | Ktor/OkHttp-Ersatz |
+| JSON (`tests.md`) | `serde`/`serde_json` | MIT/Apache-2.0 | alle vier | kotlinx-serialization-Ersatz |
+| Async-Runtime | `tokio` | MIT | alle vier | Coroutines-Ersatz |
+| Secret Store Linux (`data.md`) | `secret-service` (D-Bus, zbus) | MIT | Linux | libsecret-Kompatibilität (Attribute!) prüfen |
+| Secret Store Windows (`data.md`) | `windows`-Crate (DPAPI `CryptProtectData`) | MIT | Windows | Entropy `MetrolistDesktopSecretsV1` exakt |
+| MPRIS (`desktop.md`) | `zbus` + eigene MPRIS-Implementierung | MIT | Linux | dbusName `org.mpris.MediaPlayer2.metrolist` |
+| Tray (`desktop.md`) | `tray-icon` oder `ksni` | MIT/Apache-2.0 | Linux/Windows | Nucleus-Ersatz |
+| Audio-Out (`playback.md`) | `cpal`/`rodio` oder `pipewire`-Crate | MIT/Apache-2.0 / LGPL | Linux/Windows | PipeWire-Direktansteuerung wie Original prüfen |
+| Audio/Video-Dekode (`playback.md`) | `ffmpeg-next` (FFmpeg-LGPL/GPL je Build) oder `symphonia` (MIT/Apache) | siehe Spalte | alle vier | **FFmpeg-Lizenzmodus (LGPL vs. GPL) muss zum GPLv3-Projekt passen; Entscheidung offen** |
+| Opus (`playback.md`) | `opus`/`audiopus` (libopus, BSD) | BSD-2-Clause | alle vier | ersetzt Android-opusDecoder |
+| Krypto Device Connect/Sendspin (`social.md`) | `p256`, `aes-gcm`, `chacha20poly1305`, `x25519-dalek`, `hkdf`, `sha2`, `hmac`, `subtle` | MIT/Apache-2.0 | alle vier | Achtung: eigene HKDF-Variante des Originals nachbauen |
+| FLAC-Encoder Sendspin (`playback.md`) | eigener Port nach RFC 9639 (Original-Logik) | — | alle vier | durch `SendspinFlacTest` spezifiziert |
+| mDNS (`social.md`, `playback.md`) | `mdns-sd` | MIT/Apache-2.0 | alle vier | Service-Typen exakt |
+| Material Color Utilities (`theme.md`) | **eigener Port** von material-color-utilities (Apache-2.0) | Apache-2.0 | alle vier | HCT/CAM16/Score/SPEC_2025; kein fertiges Rust-Crate mit SPEC_2025 bekannt — Recherche offen |
+| Lokalisierung/CLDR-Plurale (`theme.md`) | `icu` (ICU4X, Unicode-Lizenz) | Unicode-3.0 | alle vier | Plural-Kategorien für 50 Plurals |
+| ZIP Backup (`data.md`) | `zip` | MIT | alle vier | Limits/Validierung selbst |
+
+## 3. Native Bibliotheken des Originals, die Äquivalente brauchen
+
+| Original (Beleg) | Zweck | Rust-Plan |
+|---|---|---|
+| bytedeco/FFmpeg 8.1.2-1.5.14 (`playback.md`) | Audio/Video-Dekode Desktop | `ffmpeg-next` oder Symphonia — offen |
+| libpipewire-0.3.so.0 via JNA (`desktop.md`) | Linux-Audio-Out | pipewire-Crate/cpal — offen |
+| libsecret/glib/gio/gobject via JNA (`data.md`) | Linux-Secrets | secret-service (D-Bus) |
+| Crypt32 DPAPI via JNA (`data.md`) | Windows-Secrets | `windows`-Crate |
+| WebKitGTK 4.1 / WebView2 / wry (`desktop.md`) | Login + PoToken | **Konflikt mit "kein WebView"-Constraint — Klärungsbedarf, siehe `ARCHITECTURE.md` §5.2** |
+| Nucleus-Natives (`desktop.md`) | Tray/MPRIS/SMTC/Wayland/Taskbar | einzelne Crates — offen |
+| Skiko (`tests.md`) | Compose-Rendering | entfällt (Slint) |
+| sqlite-jdbc-Natives (`data.md`) | DB | rusqlite bundled |
+
+## 4. Secrets und Attribution
+
+- **Niemals committen**: `LASTFM_API_KEY`, `LASTFM_SECRET`, `LYPRIO_HMAC_KEY`, `SENTRY_DSN` (Original: BuildConfig aus Gradle-Properties), Spotify-Web-Client-ID aus dem URL-Importer ist im Original-Quelltext hartcodiert (`data.md`) — Übernahme rechtlich prüfen.
+- **Weiterzuführen**: `LICENSE` (GPLv3), `shared/src/commonMain/composeResources/files/licenses/{beatweave,glyphmind,google-sans-flex,openscreen,opus}/` (MIT, Apache-2.0, CC-BY-2.0-FR, CC-BY-SA-4.0, OFL u.a.), OpenScreen-NOTICE (BSD), Fixture-Provenienz aus `docs/test-fixtures.md` (CC0-Medien, Prism-recherchiert GPL-3.0-or-later).

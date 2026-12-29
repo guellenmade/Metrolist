@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/app",
+    "crates/backup",
+    "crates/core",
+    "crates/db",
+    "crates/playback",
+    "crates/settings",
+    "crates/ui",
+    "crates/youtube",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+repository = "https://github.com/guellenmade/Metrolist"
+rust-version = "1.85"
+
+[workspace.dependencies]
+metrolist-app = { path = "crates/app" }
+metrolist-backup = { path = "crates/backup" }
+metrolist-core = { path = "crates/core" }
+metrolist-db = { path = "crates/db" }
+metrolist-playback = { path = "crates/playback" }
+metrolist-settings = { path = "crates/settings" }
+metrolist-ui = { path = "crates/ui" }
+metrolist-youtube = { path = "crates/youtube" }
+
+[profile.release]
+lto = "thin"

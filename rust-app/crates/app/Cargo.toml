@@ -1,0 +1,16 @@
+[package]
+name = "metrolist-app"
+description = "Metrolist desktop application (Rust/Slint rewrite)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "metrolist"
+path = "src/main.rs"
+
+[dependencies]
+metrolist-core.workspace = true
+metrolist-ui.workspace = true
