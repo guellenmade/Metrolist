@@ -51,6 +51,18 @@ Subagenten: `inv-nav`, `inv-theme`, `inv-data`, `inv-youtube`, `inv-playback`, `
 
 Nicht ausgeführt/nicht möglich in dieser Session: Builds auf Linux ARM64, Windows x86_64, Windows ARM64 (keine lokalen Zielsysteme; CI-Matrix in `rust-ci.yml` deckt sie nach Push ab — Ergebnis zum Session-Zeitpunkt noch offen, siehe Bericht). App-Start der Rust-Binary mit Fenster wurde nicht verifiziert (Wayland-Session, kein Screenshot-Workflow etabliert).
 
+### 3.4 CI-Lauf auf dem Fork (Run `52594020952`, Commit `e7668c43b`)
+
+| Job | Ergebnis | Anmerkung |
+|---|---|---|
+| fmt / clippy / test (ubuntu-24.04) | ❌ failure | `yeslogic-fontconfig-sys`: Systembibliothek `fontconfig` (`fontconfig.pc`) fehlt auf dem Runner |
+| build (x86_64-unknown-linux-gnu, ubuntu-24.04) | ❌ failure | gleicher Grund (fontconfig) |
+| build (aarch64-unknown-linux-gnu, ubuntu-24.04-arm) | ❌ failure | gleicher Grund (fontconfig) — ARM64-Runner verfügbar und angesprungen |
+| build (x86_64-pc-windows-msvc, windows-2025) | ✅ success | Release-Build + `cargo test` grün |
+| build (aarch64-pc-windows-msvc, windows-11-arm) | ✅ success | Release-Build + `cargo test` grün — Windows-ARM64-Runner verfügbar |
+
+Fix in Commit danach: apt-Schritt `pkg-config libfontconfig-dev` für Linux-Jobs in `rust-ci.yml` ergänzt; `fontconfig` als native Systemabhängigkeit in `DEPENDENCIES.md` dokumentiert. Erneuter CI-Lauf zur Verifikation angestoßen (Ergebnis siehe Abschlussbericht).
+
 ## 4. Baseline-Screenshots des Originals — Blocker (Stop-Condition)
 
 Schritt 5 des Auftrags (Original mit `./gradlew :desktopApp:run` starten, Baseline-Screenshots bei 1280×800/1920×1080, Light/Dark) **konnte nicht ausgeführt werden**. Gründe (Details in `VISUAL_DIFFS.md`):

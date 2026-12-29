@@ -39,7 +39,13 @@ Jede Aufnahme erfolgt erst nach Prüfung von Zweck, Pflegezustand, Zielplattform
 | Lokalisierung/CLDR-Plurale (`theme.md`) | `icu` (ICU4X, Unicode-Lizenz) | Unicode-3.0 | alle vier | Plural-Kategorien für 50 Plurals |
 | ZIP Backup (`data.md`) | `zip` | MIT | alle vier | Limits/Validierung selbst |
 
-## 3. Native Bibliotheken des Originals, die Äquivalente brauchen
+## 3. Native Systembibliotheken (Build-/Laufzeit)
+
+| Bibliothek | Zweck | Lizenz | Plattformen | GPLv3-kompatibel | Beleg |
+|---|---|---|---|---|---|
+| `fontconfig` (+ `pkg-config`) | Systemvoraussetzung für `yeslogic-fontconfig-sys` (via `fontdb`): Font-Discovery für Slint-Text-Rendering unter Linux. Auf Debian/Ubuntu: Paket `libfontconfig-dev`. Fehlt sie, schlägt der Build fehl (in CI-Lauf 52594020952 beobachteter und behobener Fehler). | fontconfig-Lizenz (permissiv, MIT/X11-artig) | Linux | Ja | `rust-ci.yml` (apt-Schritt), CI-Log |
+
+## 4. Native Bibliotheken des Originals, die Äquivalente brauchen
 
 | Original (Beleg) | Zweck | Rust-Plan |
 |---|---|---|
@@ -52,7 +58,7 @@ Jede Aufnahme erfolgt erst nach Prüfung von Zweck, Pflegezustand, Zielplattform
 | Skiko (`tests.md`) | Compose-Rendering | entfällt (Slint) |
 | sqlite-jdbc-Natives (`data.md`) | DB | rusqlite bundled |
 
-## 4. Secrets und Attribution
+## 5. Secrets und Attribution
 
 - **Niemals committen**: `LASTFM_API_KEY`, `LASTFM_SECRET`, `LYPRIO_HMAC_KEY`, `SENTRY_DSN` (Original: BuildConfig aus Gradle-Properties), Spotify-Web-Client-ID aus dem URL-Importer ist im Original-Quelltext hartcodiert (`data.md`) — Übernahme rechtlich prüfen.
 - **Weiterzuführen**: `LICENSE` (GPLv3), `shared/src/commonMain/composeResources/files/licenses/{beatweave,glyphmind,google-sans-flex,openscreen,opus}/` (MIT, Apache-2.0, CC-BY-2.0-FR, CC-BY-SA-4.0, OFL u.a.), OpenScreen-NOTICE (BSD), Fixture-Provenienz aus `docs/test-fixtures.md` (CC0-Medien, Prism-recherchiert GPL-3.0-or-later).
