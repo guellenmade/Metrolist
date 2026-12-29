@@ -42,6 +42,11 @@ enum class SettingsPlatform {
 enum class SettingsPageId {
     APPEARANCE,
     APPEARANCE_NAVIGATION,
+    WIDGETS,
+    WIDGET_MUSIC,
+    WIDGET_EXPRESSIVE,
+    WIDGET_TURNTABLE,
+    WIDGET_PLAYLISTS,
     PLAYER,
     PLAYER_QUEUE,
     PLAYER_MIX,
@@ -139,6 +144,7 @@ data class SharedSettingsHost(
     val editSidebarEnabled: Boolean = true,
     val onSeedColorSelected: (Long) -> Unit = {},
     val lyricsPreview: @Composable (Modifier) -> Unit = { LyricsSettingsPreview(it) },
+    val widgetPreviews: WidgetPreviews? = null,
     val audioOutputDevices: List<AudioOutputDevice> = emptyList(),
     val playbackSpeedEnabled: Boolean = true,
     val isAudioProcessingAvailable: Boolean = true,
@@ -234,6 +240,7 @@ data class SettingsPageRegistration(
     val groups: List<SettingsGroupRegistration>,
     val custom: Boolean = false,
     val searchTerms: List<String> = emptyList(),
+    val preview: (@Composable (Modifier) -> Unit)? = null,
 )
 
 data class SettingsRootGroupRegistration(
@@ -524,13 +531,14 @@ internal class SettingsUiRegistryBuilder {
         icon: ImageVector,
         tone: SettingsTone,
         searchTerms: List<String> = emptyList(),
+        preview: (@Composable (Modifier) -> Unit)? = null,
         content: @Composable SettingsPageRegistryBuilder.() -> Unit,
     ) {
         val builder = SettingsPageRegistryBuilder()
         builder.content()
         val groups = builder.build()
         val orderedGroups = remember(id, groups) { groups.prioritized(id) }
-        pages += SettingsPageRegistration(id, title, subtitle, icon, tone, orderedGroups, searchTerms = searchTerms)
+        pages += SettingsPageRegistration(id, title, subtitle, icon, tone, orderedGroups, searchTerms = searchTerms, preview = preview)
     }
 
     fun customPage(
