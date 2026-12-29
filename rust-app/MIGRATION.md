@@ -61,7 +61,19 @@ Nicht ausgeführt/nicht möglich in dieser Session: Builds auf Linux ARM64, Wind
 | build (x86_64-pc-windows-msvc, windows-2025) | ✅ success | Release-Build + `cargo test` grün |
 | build (aarch64-pc-windows-msvc, windows-11-arm) | ✅ success | Release-Build + `cargo test` grün — Windows-ARM64-Runner verfügbar |
 
-Fix in Commit danach: apt-Schritt `pkg-config libfontconfig-dev` für Linux-Jobs in `rust-ci.yml` ergänzt; `fontconfig` als native Systemabhängigkeit in `DEPENDENCIES.md` dokumentiert. Erneuter CI-Lauf zur Verifikation angestoßen (Ergebnis siehe Abschlussbericht).
+Fix in Commit `117f111a7`: apt-Schritt `pkg-config libfontconfig-dev` für Linux-Jobs in `rust-ci.yml` ergänzt; `fontconfig` als native Systemabhängigkeit in `DEPENDENCIES.md` dokumentiert.
+
+### 3.5 CI-Lauf nach Fix (Run `52595823049`, Commit `117f111a7`) — alle Jobs grün
+
+| Job | Ergebnis |
+|---|---|
+| fmt / clippy / test (ubuntu-24.04, x86_64) | ✅ success |
+| build (x86_64-unknown-linux-gnu) — Release-Build + `cargo test` | ✅ success |
+| build (aarch64-unknown-linux-gnu, ubuntu-24.04-arm) — Release-Build + `cargo test` | ✅ success |
+| build (x86_64-pc-windows-msvc, windows-2025) — Release-Build + `cargo test` | ✅ success |
+| build (aarch64-pc-windows-msvc, windows-11-arm) — Release-Build + `cargo test` | ✅ success |
+
+Damit sind **alle vier Zielsysteme (Linux x86_64, Linux ARM64, Windows x86_64, Windows ARM64) für den Workspace-Stand tatsächlich gebaut und getestet** — allerdings nur für das Skelett, nicht für eine funktionsfähige App. Die GitHub-gehosteten ARM-Runner (ubuntu-24.04-arm, windows-11-arm) waren auf dem öffentlichen Fork verfügbar.
 
 ## 4. Baseline-Screenshots des Originals — Blocker (Stop-Condition)
 
