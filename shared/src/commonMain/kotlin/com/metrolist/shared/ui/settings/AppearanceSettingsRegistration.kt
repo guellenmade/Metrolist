@@ -539,7 +539,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             }
         }
         if (host.widgetPreviews != null) {
-            group("widgets", "") {
+            group("subpages", stringResource(Res.string.settings_more_options)) {
                 navigation(
                     id = "widgets",
                     title = stringResource(Res.string.settings_widgets),
