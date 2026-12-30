@@ -2463,6 +2463,8 @@ name = "metrolist-youtube"
 version = "0.1.0"
 dependencies = [
  "metrolist-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
