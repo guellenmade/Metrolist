@@ -309,6 +309,17 @@ der Literale gegen die Kotlin-Quellen; der Kotlin-Test selbst wurde nicht ausgef
 
 Gesamtstand: **287 Tests**, fmt/clippy grün.
 
+### 3.24 Equalizer-DSP und Presets (2026-12-30)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `playback/src/equalizer.rs` (Subagent impl-equalizer, im Workspace verifiziert) | Port von `ParametricEqualizer.kt` (RBJ-Biquad-Kette PK/LSC/HSC/LPQ/HPQ, Preamp, Limiter mit Peak-Hold/Sustained-Overload/Release, Soft-Clipper) und `EqualizerProfiles.kt` (`FilterType`, `ParametricEqBand`, `EqualizerProfile`, Gain-Rundung auf 0.5-dB-Schritte ties-to-even, `create_equalizer_bands`, **11 Presets** mit exakten Gain-Tabellen, AutoEq/Equalizer-APO-Textparser `parse_parametric_eq`). Nur std, keine neuen Dependencies | 22 (49 in playback) |
+
+Dokumentierte Abweichungen (im Moduldoc): Settings/JSON-Persistenz des `EqualizerProfiles`-
+Objekts und `AutoEqCatalog.kt` (Ktor/Coroutines) nicht portiert; Kotlin-Exceptions -> `EqualizerError`/`None`; `update` vergleicht wertbasiert statt referenzbasiert; panic-freie Index-Guards; Rundung `round_ties_even` + eigener `roundToInt`-Helper; Rust-Enum-Casing (Originalnamen via `kotlin_name()`). Verifikation des Subagenten: Koeffizienten/Frequenzgaenge gegen unabhaengig per Python (RBJ-Cookbook) nachgerechnete Referenzwerte, Impulsantworten gegen Referenz-Rekurrenz, Limiter-Uebergaenge gegen unabhaengige Simulation, **Mutationstesting: 6 realistische Regressionen alle von den Tests gefangen**. Hinweis: einzelne Tests vergleichen bit-exakt (i16-Impulsantwort, Limiter-Steady-State 31519); auf dieser Maschine stabil, andere libm-Versionen (CI-Ziele) koennten ULPs abweichen — CI-Beobachtung offen.
+
+Gesamtstand: **309 Tests**, fmt/clippy grün.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,
