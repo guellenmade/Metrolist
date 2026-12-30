@@ -3,14 +3,17 @@
 //!
 //! Semantics:
 //! * The current schema version is read from `PRAGMA user_version`.
-//! * The migration path is planned **up front**: contiguity of steps is
-//!   verified and steps flagged [`MigrationStep::has_kotlin_logic`] are
-//!   rejected unless `allow_kotlin_logic_gaps` is set — so in the strict
-//!   default mode **nothing is applied** when the path contains logic this
-//!   runner does not reproduce.
-//! * Each step runs in its own transaction (like Room): its SQL statements
-//!   followed by `PRAGMA user_version = <to_version>`. A failing statement
-//!   rolls back the whole step.
+//! * The migration path is planned **up front**: contiguity of steps and
+//!   reachability of the target are verified before anything is applied.
+//! * Steps flagged [`MigrationStep::has_kotlin_logic`] are executed via
+//!   [`crate::migration_logic::apply_kotlin_logic`] **instead of** their
+//!   `sql_statements` — the logic functions run the guarded SQL themselves,
+//!   so executing both would double-apply (e.g. "duplicate column name").
+//!   A flagged step the logic module does not handle fails with
+//!   [`MigrateError::KotlinLogicRequired`] and is rolled back.
+//! * Each step runs in its own transaction (like Room): its statements (or
+//!   logic call) followed by `PRAGMA user_version = <to_version>`. A failing
+//!   statement rolls back the whole step; earlier steps stay committed.
 //! * Source versions below 36 are rejected: the original handles those via
 //!   the legacy backup conversion path (`legacyBackupDataMigrations`),
 //!   which is not ported yet (documented open point).
@@ -32,9 +35,9 @@ pub struct MigrationOutcome {
     pub from_version: u32,
     pub to_version: u32,
     pub applied_steps: usize,
-    /// Steps whose original contains Kotlin logic this runner does not
-    /// reproduce. Only non-empty when `allow_kotlin_logic_gaps` was set;
-    /// their SQL (if any) was applied but the logic was not.
+    /// Steps whose Kotlin logic was applied via
+    /// [`crate::migration_logic::apply_kotlin_logic`] (instead of their
+    /// `sql_statements`).
     pub kotlin_logic_steps: Vec<(u32, u32)>,
 }
 
@@ -51,7 +54,7 @@ pub enum MigrateError {
         expected_from: u32,
         found_from: u32,
     },
-    /// The path contains a step with Kotlin logic and gaps are not allowed.
+    /// A flagged step is not handled by [`crate::migration_logic`].
     KotlinLogicRequired {
         from_version: u32,
         to_version: u32,
@@ -61,7 +64,7 @@ pub enum MigrateError {
         target: u32,
         reached: u32,
     },
-    /// A SQL statement of a step failed; the step was rolled back.
+    /// A statement or logic call of a step failed; the step was rolled back.
     Sql {
         from_version: u32,
         to_version: u32,
@@ -89,7 +92,7 @@ impl fmt::Display for MigrateError {
                 to_version,
             } => write!(
                 f,
-                "migration {from_version} -> {to_version} requires Kotlin logic that is not ported (pass allow_kotlin_logic_gaps to apply SQL only)"
+                "migration {from_version} -> {to_version} is flagged as Kotlin logic but migration_logic does not handle it"
             ),
             Self::TargetUnreachable { target, reached } => {
                 write!(f, "migration target {target} unreachable, reached {reached}")
@@ -115,26 +118,25 @@ impl From<DatabaseVersionError> for MigrateError {
 }
 
 /// Plans and applies all migration steps from the database's current
-/// version to `target_version`.
-///
-/// With `allow_kotlin_logic_gaps = false` (default semantics) the run is
-/// all-or-nothing with respect to planning errors: nothing is applied when
-/// the path is non-contiguous, unreachable, or contains Kotlin-logic steps.
+/// version to `target_version` using the original's chain ([`MIGRATIONS`]).
 pub fn apply_migrations(
     conn: &mut Connection,
     target_version: u32,
-    allow_kotlin_logic_gaps: bool,
 ) -> Result<MigrationOutcome, MigrateError> {
-    apply_migrations_with(conn, MIGRATIONS, target_version, allow_kotlin_logic_gaps)
+    apply_migrations_with(conn, MIGRATIONS, target_version)
 }
 
 /// Like [`apply_migrations`] but over an explicit step list (used by tests
 /// and by callers with custom chains).
+///
+/// Planning errors (non-contiguous or unreachable path) are detected before
+/// anything is applied. Flagged steps run their ported Kotlin logic; a
+/// flagged step the logic module does not handle fails at execution and is
+/// rolled back (earlier steps stay committed, Room-style).
 pub fn apply_migrations_with(
     conn: &mut Connection,
     steps: &[MigrationStep],
     target_version: u32,
-    allow_kotlin_logic_gaps: bool,
 ) -> Result<MigrationOutcome, MigrateError> {
     let current = read_database_info(conn)
         .map_err(|e| MigrateError::Sql {
@@ -175,12 +177,6 @@ pub fn apply_migrations_with(
                 found_from: step.from_version,
             });
         }
-        if step.has_kotlin_logic && !allow_kotlin_logic_gaps {
-            return Err(MigrateError::KotlinLogicRequired {
-                from_version: step.from_version,
-                to_version: step.to_version,
-            });
-        }
         expected_from = step.to_version;
         path.push(step);
     }
@@ -200,13 +196,7 @@ pub fn apply_migrations_with(
             to_version: step.to_version,
             message: e.to_string(),
         })?;
-        let result = (|| -> rusqlite::Result<()> {
-            for statement in step.sql_statements {
-                tx.execute_batch(statement)?;
-            }
-            tx.execute_batch(&format!("PRAGMA user_version = {}", step.to_version))?;
-            Ok(())
-        })();
+        let result = run_step(&tx, step);
         match result {
             Ok(()) => {
                 tx.commit().map_err(|e| MigrateError::Sql {
@@ -215,12 +205,19 @@ pub fn apply_migrations_with(
                     message: e.to_string(),
                 })?;
             }
-            Err(e) => {
+            Err(StepError::Sql(e)) => {
                 let _ = tx.rollback();
                 return Err(MigrateError::Sql {
                     from_version: step.from_version,
                     to_version: step.to_version,
                     message: e.to_string(),
+                });
+            }
+            Err(StepError::LogicNotHandled) => {
+                let _ = tx.rollback();
+                return Err(MigrateError::KotlinLogicRequired {
+                    from_version: step.from_version,
+                    to_version: step.to_version,
                 });
             }
         }
@@ -238,16 +235,40 @@ pub fn apply_migrations_with(
     })
 }
 
-/// Applies the original's full chain from the database's current version
-/// to [`CURRENT_DATABASE_VERSION`].
-pub fn migrate_to_current(
-    conn: &mut Connection,
-    allow_kotlin_logic_gaps: bool,
-) -> Result<MigrationOutcome, MigrateError> {
-    apply_migrations(conn, CURRENT_DATABASE_VERSION, allow_kotlin_logic_gaps)
+/// Internal step execution error, mapped to [`MigrateError`] by the caller.
+enum StepError {
+    Sql(rusqlite::Error),
+    LogicNotHandled,
 }
 
-/// Helper for tests and callers: steps of the original chain as a slice.
+/// Runs one step inside its transaction: ported Kotlin logic for flagged
+/// steps (which execute their guarded SQL themselves), plain SQL otherwise,
+/// then the version bump.
+fn run_step(tx: &rusqlite::Transaction<'_>, step: &MigrationStep) -> Result<(), StepError> {
+    if step.has_kotlin_logic {
+        let handled =
+            crate::migration_logic::apply_kotlin_logic(tx, step.from_version, step.to_version)
+                .map_err(StepError::Sql)?;
+        if !handled {
+            return Err(StepError::LogicNotHandled);
+        }
+    } else {
+        for statement in step.sql_statements {
+            tx.execute_batch(statement).map_err(StepError::Sql)?;
+        }
+    }
+    tx.execute_batch(&format!("PRAGMA user_version = {}", step.to_version))
+        .map_err(StepError::Sql)?;
+    Ok(())
+}
+
+/// Applies the original's full chain from the database's current version
+/// to [`CURRENT_DATABASE_VERSION`].
+pub fn migrate_to_current(conn: &mut Connection) -> Result<MigrationOutcome, MigrateError> {
+    apply_migrations(conn, CURRENT_DATABASE_VERSION)
+}
+
+/// The original's step chain as a slice.
 pub fn original_steps() -> &'static [MigrationStep] {
     MIGRATIONS
 }
@@ -290,6 +311,15 @@ mod tests {
         read_database_info(conn).expect("info").user_version
     }
 
+    fn table_exists(conn: &Connection, name: &str) -> bool {
+        conn.query_row(
+            "SELECT COUNT(*) > 0 FROM sqlite_master WHERE type='table' AND name=?1",
+            [name],
+            |r| r.get(0),
+        )
+        .expect("query")
+    }
+
     #[test]
     fn applies_steps_sequentially_and_advances_user_version() {
         let mut conn = db_at(36);
@@ -297,20 +327,13 @@ mod tests {
             step(36, 37, &["CREATE TABLE t37 (id INTEGER PRIMARY KEY)"]),
             step(37, 38, &["ALTER TABLE t37 ADD COLUMN name TEXT"]),
         ];
-        let outcome = apply_migrations_with(&mut conn, &steps, 38, false).expect("migrate");
+        let outcome = apply_migrations_with(&mut conn, &steps, 38).expect("migrate");
         assert_eq!(outcome.from_version, 36);
         assert_eq!(outcome.to_version, 38);
         assert_eq!(outcome.applied_steps, 2);
         assert!(outcome.kotlin_logic_steps.is_empty());
         assert_eq!(user_version(&conn), 38);
-        let count: i64 = conn
-            .query_row(
-                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='t37'",
-                [],
-                |r| r.get(0),
-            )
-            .expect("count");
-        assert_eq!(count, 1);
+        assert!(table_exists(&conn, "t37"));
         let cols: i64 = conn
             .query_row("SELECT COUNT(*) FROM pragma_table_info('t37')", [], |r| {
                 r.get(0)
@@ -322,7 +345,7 @@ mod tests {
     #[test]
     fn noop_when_already_at_target() {
         let mut conn = db_at(73);
-        let outcome = apply_migrations_with(&mut conn, &[], 73, false).expect("noop");
+        let outcome = apply_migrations_with(&mut conn, &[], 73).expect("noop");
         assert_eq!(outcome.applied_steps, 0);
         assert_eq!(user_version(&conn), 73);
     }
@@ -330,7 +353,7 @@ mod tests {
     #[test]
     fn downgrade_is_rejected() {
         let mut conn = db_at(73);
-        let err = apply_migrations_with(&mut conn, &[], 72, false).unwrap_err();
+        let err = apply_migrations_with(&mut conn, &[], 72).unwrap_err();
         assert!(matches!(
             err,
             MigrateError::Version(DatabaseVersionError::Downgrade { .. })
@@ -341,7 +364,7 @@ mod tests {
     #[test]
     fn source_below_36_is_rejected() {
         let mut conn = db_at(1);
-        let err = apply_migrations_with(&mut conn, &[], 73, false).unwrap_err();
+        let err = apply_migrations_with(&mut conn, &[], 73).unwrap_err();
         assert!(matches!(
             err,
             MigrateError::UnsupportedSourceVersion { found: 1 }
@@ -355,7 +378,7 @@ mod tests {
             step(36, 37, &["CREATE TABLE t37 (id INTEGER)"]),
             step(38, 39, &["CREATE TABLE t39 (id INTEGER)"]), // gap: 37->38 missing
         ];
-        let err = apply_migrations_with(&mut conn, &steps, 39, false).unwrap_err();
+        let err = apply_migrations_with(&mut conn, &steps, 39).unwrap_err();
         assert!(matches!(
             err,
             MigrateError::Gap {
@@ -363,23 +386,15 @@ mod tests {
                 found_from: 38
             }
         ));
-        // Nothing was applied.
         assert_eq!(user_version(&conn), 36);
-        let count: i64 = conn
-            .query_row(
-                "SELECT COUNT(*) FROM sqlite_master WHERE name='t37'",
-                [],
-                |r| r.get(0),
-            )
-            .expect("count");
-        assert_eq!(count, 0);
+        assert!(!table_exists(&conn, "t37"));
     }
 
     #[test]
     fn unreachable_target_is_rejected() {
         let mut conn = db_at(36);
         let steps = [step(36, 37, &["CREATE TABLE t37 (id INTEGER)"])];
-        let err = apply_migrations_with(&mut conn, &steps, 40, false).unwrap_err();
+        let err = apply_migrations_with(&mut conn, &steps, 40).unwrap_err();
         assert!(matches!(
             err,
             MigrateError::TargetUnreachable {
@@ -391,33 +406,35 @@ mod tests {
     }
 
     #[test]
-    fn kotlin_logic_step_is_rejected_upfront_by_default() {
-        let mut conn = db_at(36);
-        let steps = [
-            step(36, 37, &["CREATE TABLE t37 (id INTEGER)"]),
-            logic_step(37, 38),
-        ];
-        let err = apply_migrations_with(&mut conn, &steps, 38, false).unwrap_err();
+    fn unhandled_logic_step_fails_at_execution_and_rolls_back() {
+        // 60->61 is flagged as Kotlin logic but migration_logic does not
+        // handle it (it only knows 36->37, 37->38, 38->39, 46->47).
+        let mut conn = db_at(60);
+        let steps = [MigrationStep {
+            from_version: 60,
+            to_version: 61,
+            sql_statements: &[],
+            has_kotlin_logic: true,
+        }];
+        let err = apply_migrations_with(&mut conn, &steps, 61).unwrap_err();
         assert!(matches!(
             err,
             MigrateError::KotlinLogicRequired {
-                from_version: 37,
-                to_version: 38
+                from_version: 60,
+                to_version: 61
             }
         ));
-        // Strict mode applies nothing at all.
-        assert_eq!(user_version(&conn), 36);
+        assert_eq!(user_version(&conn), 60);
     }
 
     #[test]
-    fn kotlin_logic_steps_are_applied_and_reported_when_allowed() {
-        let mut conn = db_at(36);
-        let steps = [
-            step(36, 37, &["CREATE TABLE t37 (id INTEGER)"]),
-            logic_step(37, 38),
-        ];
-        let outcome = apply_migrations_with(&mut conn, &steps, 38, true).expect("migrate");
-        assert_eq!(outcome.applied_steps, 2);
+    fn handled_logic_step_is_applied_and_reported() {
+        let mut conn = db_at(37);
+        // 37->38 is the original's deliberate no-op, handled by
+        // migration_logic.
+        let steps = [logic_step(37, 38)];
+        let outcome = apply_migrations_with(&mut conn, &steps, 38).expect("migrate");
+        assert_eq!(outcome.applied_steps, 1);
         assert_eq!(outcome.kotlin_logic_steps, vec![(37, 38)]);
         assert_eq!(user_version(&conn), 38);
     }
@@ -430,7 +447,7 @@ mod tests {
             37,
             &["CREATE TABLE t37 (id INTEGER)", "THIS IS NOT VALID SQL"],
         )];
-        let err = apply_migrations_with(&mut conn, &steps, 37, false).unwrap_err();
+        let err = apply_migrations_with(&mut conn, &steps, 37).unwrap_err();
         assert!(matches!(
             err,
             MigrateError::Sql {
@@ -439,16 +456,8 @@ mod tests {
                 ..
             }
         ));
-        // The step was rolled back: no table, version unchanged.
         assert_eq!(user_version(&conn), 36);
-        let count: i64 = conn
-            .query_row(
-                "SELECT COUNT(*) FROM sqlite_master WHERE name='t37'",
-                [],
-                |r| r.get(0),
-            )
-            .expect("count");
-        assert_eq!(count, 0);
+        assert!(!table_exists(&conn, "t37"));
     }
 
     #[test]
@@ -458,7 +467,7 @@ mod tests {
             step(36, 37, &["CREATE TABLE t37 (id INTEGER)"]),
             step(37, 38, &["INVALID SQL HERE"]),
         ];
-        let err = apply_migrations_with(&mut conn, &steps, 38, false).unwrap_err();
+        let err = apply_migrations_with(&mut conn, &steps, 38).unwrap_err();
         assert!(matches!(
             err,
             MigrateError::Sql {
@@ -466,7 +475,6 @@ mod tests {
                 ..
             }
         ));
-        // Room-style per-step transactions: step 1 stays committed.
         assert_eq!(user_version(&conn), 37);
     }
 }
@@ -474,10 +482,7 @@ mod tests {
 #[cfg(test)]
 mod real_chain_tests {
     //! Empirical tests against the original's real migration chain and
-    //! schema JSONs. They codify the exact, documented boundary of the
-    //! port: SQL-only steps run; the 4 Kotlin-logic steps are rejected in
-    //! strict mode, and in lenient mode their unguarded SQL can fail on
-    //! databases missing the guarded tables.
+    //! schema JSONs. They codify the exact, current boundary of the port.
 
     use super::*;
     use crate::schema::load_schema;
@@ -492,7 +497,14 @@ mod real_chain_tests {
         let schema = load_schema(&schemas_dir(), 36).expect("load 36.json");
         let conn = Connection::open_in_memory().expect("db");
         for entity in &schema.entities {
-            conn.execute_batch(&entity.create_sql)
+            // Room's schema JSON stores createSql with a ${TABLE_NAME}
+            // placeholder that Room substitutes at runtime; substitute it
+            // the same way or every table would be created under the
+            // literal placeholder name.
+            let sql = entity
+                .create_sql
+                .replace("${TABLE_NAME}", &entity.table_name);
+            conn.execute_batch(&sql)
                 .unwrap_or_else(|e| panic!("create {} failed: {e}", entity.table_name));
         }
         conn.execute_batch("PRAGMA user_version = 36")
@@ -504,43 +516,59 @@ mod real_chain_tests {
         read_database_info(conn).expect("info").user_version
     }
 
-    #[test]
-    fn strict_mode_rejects_the_real_chain_upfront_without_applying_anything() {
-        let mut conn = v36_shaped_db();
-        let err = apply_migrations(&mut conn, 73, false).unwrap_err();
-        // The very first step (36 -> 37, normalizeLegacySpeedDial) carries
-        // Kotlin logic, so strict mode refuses before touching the DB.
-        assert!(matches!(
-            err,
-            MigrateError::KotlinLogicRequired {
-                from_version: 36,
-                to_version: 37
-            }
-        ));
-        assert_eq!(current_version(&conn), 36);
+    fn table_exists(conn: &Connection, name: &str) -> bool {
+        conn.query_row(
+            "SELECT COUNT(*) > 0 FROM sqlite_master WHERE type='table' AND name=?1",
+            [name],
+            |r| r.get(0),
+        )
+        .expect("query")
     }
 
     #[test]
-    fn lenient_mode_applies_sql_steps_until_the_first_guarded_step() {
+    fn real_chain_36_to_73_runs_completely() {
         let mut conn = v36_shaped_db();
-        let err = apply_migrations(&mut conn, 73, true).unwrap_err();
-        // Empirical fact (2026-12-30): steps 36->37 and 37->38 apply; the
-        // guarded SQL of 38->39 (ALTER TABLE speed_dial ...) fails because
-        // a v36-shaped database has no speed_dial table — the Kotlin guard
-        // that would skip it is not ported.
-        match err {
-            MigrateError::Sql {
-                from_version: 38,
-                to_version: 39,
-                ref message,
-            } => assert!(
-                message.contains("speed_dial"),
-                "unexpected message: {message}"
-            ),
-            other => panic!("expected Sql error at 38->39, got {other:?}"),
-        }
-        // The two SQL-only steps before it stayed committed (Room-style
-        // per-step transactions).
-        assert_eq!(current_version(&conn), 38);
+        let outcome = apply_migrations(&mut conn, 73).expect("real chain");
+        assert_eq!(outcome.from_version, 36);
+        assert_eq!(outcome.to_version, 73);
+        assert_eq!(outcome.applied_steps, 37);
+        assert_eq!(
+            outcome.kotlin_logic_steps,
+            vec![(36, 37), (37, 38), (38, 39), (46, 47)]
+        );
+        assert_eq!(current_version(&conn), 73);
+
+        // Spot-check schema facts introduced by late migrations.
+        assert!(table_exists(&conn, "song_analysis")); // created by 72->73
+        let event_cols: i64 = conn
+            .query_row("SELECT COUNT(*) FROM pragma_table_info('event')", [], |r| {
+                r.get(0)
+            })
+            .expect("event cols");
+        assert!(event_cols >= 7, "event should have its migrated columns");
+
+        // Strong equivalence check: the migrated table set must match the
+        // entity set of the original's 73.json schema export.
+        let target = load_schema(&schemas_dir(), 73).expect("load 73.json");
+        let mut stmt = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type='table'")
+            .expect("prepare");
+        let actual: std::collections::HashSet<String> = stmt
+            .query_map([], |r| r.get::<_, String>(0))
+            .expect("query")
+            .filter_map(|r| r.ok())
+            .filter(|n| {
+                n != "room_master_table" && n != "sqlite_sequence" && n != "android_metadata"
+            })
+            .collect();
+        let expected: std::collections::HashSet<String> = target
+            .entities
+            .iter()
+            .map(|e| e.table_name.clone())
+            .collect();
+        assert_eq!(
+            actual, expected,
+            "migrated table set must equal the 73.json entity set"
+        );
     }
 }

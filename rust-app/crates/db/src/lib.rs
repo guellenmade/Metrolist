@@ -18,16 +18,21 @@
 //!   (`shared/schemas/.../36.json`..`73.json`).
 //! * [`migrations_data`]: all 37 migration steps 36→73 as pure data
 //!   (SQL statements + Kotlin-logic flags), extracted from the original.
-//! * [`migrate`]: transactional migration runner over those steps.
+//! * [`migration_logic`]: the Kotlin-side logic of the 4 flagged steps
+//!   (`normalizeLegacySpeedDial`, column guards, no-op).
+//! * [`migrate`]: transactional migration runner over those steps, calling
+//!   [`migration_logic`] for flagged steps instead of their SQL.
 
 pub mod migrate;
+pub mod migration_logic;
 pub mod migrations_data;
 pub mod schema;
 pub mod triggers;
 pub mod validate;
 pub mod version;
 
-pub use migrate::{apply_migrations, MigrateError, MigrationOutcome};
+pub use migrate::{apply_migrations, apply_migrations_with, MigrateError, MigrationOutcome};
+pub use migration_logic::apply_kotlin_logic;
 pub use migrations_data::{migration, migrations_from, MigrationStep, MIGRATIONS};
 pub use schema::{
     available_versions, load_schema, parse_schema, EntitySchema, FieldSchema, RoomSchema,

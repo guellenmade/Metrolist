@@ -221,6 +221,18 @@ Gesamtstand danach: **145 Tests**, fmt/clippy grün. Die YouTube-Crate hat
 damit ihre Vertragsschicht; echte HTTP-Anbindung (reqwest/ureq —
 Entscheidung offen) und Endpunkt-Parser folgen.
 
+### 3.17 Kotlin-Migrationslogik integriert — Kette 36→73 laeuft komplett (2026-12-30)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `db/src/migration_logic.rs` (Subagent impl-miglogic, im Workspace verifiziert) | `apply_kotlin_logic(conn, from, to)`: portiert `normalizeLegacySpeedDial` (Merge/Rename + `index`-Spalte), die Spalten-Guards (38→39: subtitleIds/albumId/albumName; 46→47: musicVideoType) und den No-op 37→38; Guards via sqlite_master/pragma_table_info; Drift-Test prueft Byte-Identitaet des generierten 38→39-SQL mit migrations_data.rs | 15 (in db) |
+| `db/src/migrate.rs` (überarbeitet) | Runner ruft bei `has_kotlin_logic`-Schritten `apply_kotlin_logic` **statt** `sql_statements` auf (Doppel-Ausfuehrung vermeidet z.B. "duplicate column"); unbekannte markierte Schritte → `KotlinLogicRequired` mit Rollback; Parameter `allow_kotlin_logic_gaps` entfaellt (Logik ist jetzt portiert) | Runner-Tests angepasst |
+| Echtdaten-Test (neu) | **Komplette Kette 36→73 laeuft durch**: 37 Schritte, user_version 73, alle 4 Logik-Schritte ausgefuehrt; zusaetzlich **Tabellenmengen-Abgleich**: migrierte DB == Entity-Menge der originalen `73.json` exakt | 1 |
+
+**Wichtige Korrektur unterwegs:** Der frueher dokumentierte "Lenient-Modus scheitert bei 38→39"-Befund war ein **Test-Artefakt**: Rooms Schema-JSON speichert `createSql` mit `${TABLE_NAME}`-Placeholder, den der Test nicht substituierte (alle Tabellen hiessen literal `${TABLE_NAME}`). Nach Fix der Substitution laeuft die Kette komplett. Die fruehere Boundary-Doku in 3.14 ist damit ueberholt.
+
+Gesamtstand danach: **159 Tests**, fmt/clippy grün (1 Doc-Lint im Subagenten-File behoben).
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,
