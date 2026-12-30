@@ -46,6 +46,9 @@ pub struct BackupArchive {
     /// Whether the legacy `settings.preferences_pb` entry is present
     /// (its protobuf content is not yet parsed).
     pub legacy_settings_present: bool,
+    /// Raw bytes of the legacy `settings.preferences_pb` entry when
+    /// present; decode with [`crate::legacy_prefs::decode_legacy_preferences`].
+    pub legacy_settings: Option<Vec<u8>>,
     /// Raw bytes of the `song.db` entry.
     pub database: Vec<u8>,
 }
@@ -137,6 +140,7 @@ pub fn read_backup_archive(bytes: &[u8]) -> Result<BackupArchive, ArchiveError> 
     let mut manifest: Option<BackupManifest> = None;
     let mut settings: Option<PortableSettings> = None;
     let mut legacy_settings_present = false;
+    let mut legacy_settings: Option<Vec<u8>> = None;
     let mut database: Option<Vec<u8>> = None;
     let mut total: u64 = 0;
 
@@ -177,9 +181,8 @@ pub fn read_backup_archive(bytes: &[u8]) -> Result<BackupArchive, ArchiveError> 
                 settings = Some(parse_portable_settings(&text)?);
             }
             LEGACY_SETTINGS_ENTRY => {
-                // Content is protobuf in the original; presence is recorded,
-                // parsing is not yet ported.
                 legacy_settings_present = true;
+                legacy_settings = Some(read_entry(&mut entry, limit)?);
             }
             BACKUP_DATABASE_ENTRY => {
                 database = Some(read_entry(&mut entry, limit)?);
@@ -200,6 +203,7 @@ pub fn read_backup_archive(bytes: &[u8]) -> Result<BackupArchive, ArchiveError> 
         manifest,
         settings,
         legacy_settings_present,
+        legacy_settings,
         database,
     })
 }
@@ -354,6 +358,10 @@ mod tests {
         let archive = read_backup_archive(&bytes).expect("valid legacy archive");
         assert_eq!(archive.manifest.format_version, 1);
         assert!(archive.legacy_settings_present);
+        assert_eq!(
+            archive.legacy_settings.as_deref(),
+            Some(b"\x08\x01fake-protobuf".as_slice())
+        );
         assert!(archive.settings.is_none());
         assert_eq!(archive.database, b"legacy-db");
     }

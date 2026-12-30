@@ -156,6 +156,15 @@ DB validieren → Settings anwenden, ohne Datenverlust; 2 Tests) und
 
 Gesamtstand danach: **87 Tests**, fmt/clippy grün.
 
+### 3.11 Legacy-Preferences-Protobuf-Parser (2026-12-30)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `backup/src/legacy_prefs.rs` | `decode_legacy_preferences`: vollstaendiger Port von `LegacyPreferencesProto.kt` (162 Zeilen Kotlin gelesen und 1:1 uebertragen) — alle 8 Werttypen (bool/float/int/long/string/string-set/double/bytes), Varint-Limit (10 Bytes, 10. Byte nur 0/1), Offset-Checks, Duplikat-/Pflichtfeld-Pruefungen, strictes UTF-8; Unknown-Fields werden uebersprungen | 11 neue (42 in backup) |
+| `backup/src/archive.rs` | Legacy-Eintrag `settings.preferences_pb` wird nun beim ZIP-Lesen **mit seinen Bytes** in `BackupArchive.legacy_settings` mitgefuehrt (vorher nur Praesenz-Flag) | bestehender Legacy-Test erweitert |
+
+Gesamtstand danach: **98 Tests**, fmt/clippy grün (4 `unnecessary_cast`-Lints behoben).
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,
