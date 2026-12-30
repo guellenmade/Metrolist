@@ -16,13 +16,17 @@
 //! * [`portable`]: applying `settings.json` payloads to a
 //!   `metrolist-settings` store (restore path), including the
 //!   no-data-loss migration fixture test.
+//! * [`writer`]: writing backup ZIP archives with format validation and
+//!   the original's size limits; round-trip tested against [`archive`].
 
 pub mod archive;
 pub mod manifest;
 pub mod portable;
+pub mod writer;
 
 pub use archive::{read_backup_archive, ArchiveError, BackupArchive};
 pub use portable::apply_portable_settings;
+pub use writer::{write_backup_archive, BackupArchiveInput};
 
 pub use manifest::{
     parse_manifest, parse_portable_settings, validate_manifest, validate_portable_settings,

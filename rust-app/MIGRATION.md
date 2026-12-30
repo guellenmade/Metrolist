@@ -115,6 +115,15 @@ Parse-Fehler auf den Default zurück, Blob-Keys liegen in
 Gesamtstand danach: **58 Tests**, fmt/clippy grün. Ein Clippy-Fund
 (`bool_assert_comparison`) wurde behoben.
 
+### 3.8 Secret-Key-Registry und Backup-Schreiber (2026-12-30)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `settings/src/keys.rs` | `SECRET_SETTING_KEYS`: alle 31 Secret-Keys aus `SecureSettingsKeys.kt` portiert (Konstantenwerte aus `PreferenceKeys.kt` aufgelöst), `is_secret_key()` für das Secret-Routing in `apply_batch` | 3 neue (25 in settings) |
+| `backup/src/writer.rs` | `write_backup_archive`: schreibt `backup.json`/`settings.json`/`song.db` als deflatetes ZIP mit Format-Validierung und Limits vor dem Schreiben; **Roundtrip-Test** gegen `read_backup_archive` | 6 neue (31 in backup) |
+
+Gesamtstand danach: **67 Tests**, fmt/clippy grün.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,

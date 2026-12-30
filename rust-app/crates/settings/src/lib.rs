@@ -16,10 +16,12 @@
 //!   original's lenient getter semantics, blob-key routing, atomic writes
 //!   and batch application for backup restores.
 
+pub mod keys;
 pub mod paths;
 pub mod properties;
 pub mod store;
 
+pub use keys::{is_secret_key, secret_settings_keys, SECRET_SETTING_KEYS};
 pub use paths::{AppPaths, BaseDirs};
 pub use properties::{load, store, Properties};
 pub use store::{format_java_float, AppliedBatch, SettingEntry, SettingsStore};
