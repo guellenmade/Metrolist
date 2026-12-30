@@ -1033,9 +1033,14 @@ impl ParametricEqualizer {
             let frame_end = (frame_start + channel_count).min(count);
             let mut raw_peak = 0.0f64;
             let mut saturated_peak = 0.0f64;
-            for i in frame_start..frame_end {
-                let x = self.processing_buffer[i] * output_gain;
-                self.processing_buffer[i] = x;
+            for sample in self
+                .processing_buffer
+                .iter_mut()
+                .take(frame_end)
+                .skip(frame_start)
+            {
+                let x = *sample * output_gain;
+                *sample = x;
                 raw_peak = raw_peak.max(x.abs());
                 let saturated = if identity_config {
                     saturate_overshoot(x)
@@ -1082,9 +1087,14 @@ impl ParametricEqualizer {
                 )
             };
             last_gain = gain;
-            for i in frame_start..frame_end {
-                let x = self.processing_buffer[i] * gain;
-                self.processing_buffer[i] = if identity_config {
+            for sample in self
+                .processing_buffer
+                .iter_mut()
+                .take(frame_end)
+                .skip(frame_start)
+            {
+                let x = *sample * gain;
+                *sample = if identity_config {
                     saturate_overshoot(x)
                 } else {
                     soft_clip(x)
