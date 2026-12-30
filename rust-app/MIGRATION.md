@@ -165,6 +165,16 @@ Gesamtstand danach: **87 Tests**, fmt/clippy grün.
 
 Gesamtstand danach: **98 Tests**, fmt/clippy grün (4 `unnecessary_cast`-Lints behoben).
 
+### 3.12 Delegate-Keys-Verdrahtung und Restore-Validierung (2026-12-30)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `settings/src/keys_delegate.rs` (Subagent impl-keys Follow-up; Datei war durch einen zu breiten `git add` vor der Review committed worden — hier nachgeholt verdrahtet und verifiziert) | 187 Delegate-Keys aus allen 465 `by preference`/`by blobPreference`-Call-Sites in `Settings.kt` (Balanced-Parentheses-Extraktion des Subagenten), ohne Überschneidung mit Secret-/Public-Registries; in `lib.rs` verdrahtet | 4 (33 in settings) |
+| `backup/src/validate.rs` | `validate_restored_database`: kombiniert Versions-Gate, Identity-Hash-Lesen, Integrity-/FK-Checks und Trigger-Whitelist zu einem `RestoredDatabaseReport` mit `is_acceptable()`; Temp-Datei wird aufgeraeumt | 7 neue (49 in backup) |
+
+Gesamtstand danach: **109 Tests**, fmt/clippy grün. `rusqlite` ist jetzt auch
+eine direkte Dependency der backup-Crate (fuer die Restore-Validierung).
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,

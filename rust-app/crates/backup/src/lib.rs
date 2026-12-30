@@ -20,16 +20,20 @@
 //!   the original's size limits; round-trip tested against [`archive`].
 //! * [`legacy_prefs`]: decoder for the legacy `settings.preferences_pb`
 //!   entry (format version 1 backups), ported from `LegacyPreferencesProto.kt`.
+//! * [`validate`]: restore-time validation of the archived database
+//!   (version gate, integrity/foreign-key checks, trigger whitelist).
 
 pub mod archive;
 pub mod legacy_prefs;
 pub mod manifest;
 pub mod portable;
+pub mod validate;
 pub mod writer;
 
 pub use archive::{read_backup_archive, ArchiveError, BackupArchive};
 pub use legacy_prefs::{decode_legacy_preferences, LegacyPrefsError, LegacyValue};
 pub use portable::apply_portable_settings;
+pub use validate::{validate_restored_database, RestoreValidationError, RestoredDatabaseReport};
 pub use writer::{write_backup_archive, BackupArchiveInput};
 
 pub use manifest::{

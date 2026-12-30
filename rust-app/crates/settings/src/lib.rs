@@ -17,12 +17,14 @@
 //!   and batch application for backup restores.
 
 pub mod keys;
+pub mod keys_delegate;
 pub mod keys_public;
 pub mod paths;
 pub mod properties;
 pub mod store;
 
 pub use keys::{is_secret_key, secret_settings_keys, SECRET_SETTING_KEYS};
+pub use keys_delegate::{is_delegate_setting_key, DELEGATE_SETTING_KEYS};
 pub use keys_public::{is_public_setting_key, public_setting_keys, PUBLIC_SETTING_KEYS};
 pub use paths::{AppPaths, BaseDirs};
 pub use properties::{load, store, Properties};
