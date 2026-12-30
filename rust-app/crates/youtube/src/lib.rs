@@ -14,9 +14,11 @@
 //!   `InnerTubeClient` request builder/executor with a mock transport.
 
 pub mod client;
+pub mod parse;
 
 pub use client::{
     HttpRequest, HttpResponse, HttpTransport, InnerTubeClient, TransportError,
     CLIENT_NAME_WEB_REMIX, CLIENT_VERSION_WEB_REMIX, FEED_RESPONSE_LIMIT, INNERTUBE_BASE_URL,
     PLAYER_NEXT_RESPONSE_LIMIT, SMALL_RESPONSE_LIMIT,
 };
+pub use parse::{parse_playlist_header, ParseError, PlaylistHeader};

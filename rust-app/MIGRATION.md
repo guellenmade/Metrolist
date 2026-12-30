@@ -265,6 +265,15 @@ Gesamtstand: **180 Tests**, fmt/clippy grün. Backup-Integrationsseite (Report-F
 
 Gesamtstand danach: **190 Tests**, fmt/clippy grün.
 
+### 3.21 YouTube-Fixture-Parser (2026-12-30)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `youtube/src/parse.rs` (Subagent impl-ytparse, im Workspace verifiziert) | `parse_playlist_header` portiert die Kotlin-Logik aus `YouTubePlaylistParser.kt`/`YouTubeResponseParser.kt` gegen die echten Fixtures in `shared/src/desktopTest/resources/youtube/`: Titel/Owner/Song-Anzahl fuer album/curated/large/user/visitor (Assert-Werte deckungsgleich mit `PlaylistHeaderTest.kt`), Visitor-`first`-Wrapper rekursiv, fehlende Header/Titel als Fehler | 9 (17 in youtube) |
+
+Dokumentiert nicht portiert: `musicDetailHeaderRenderer`-Legacy-Header, Microformat-Titel-Fallback,
+Collaborator-Panel-Label, Legacy-Subtitle-Fallback. Gesamtstand: **199 Tests**, fmt/clippy grün.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,
