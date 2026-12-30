@@ -136,6 +136,31 @@ fn unescape(raw: &str) -> String {
                 let hex: String = chars.by_ref().take(4).collect();
                 if hex.len() == 4 {
                     if let Ok(code) = u32::from_str_radix(&hex, 16) {
+                        if (0xD800..0xDC00).contains(&code) {
+                            // Possible surrogate pair: peek for a following
+                            // \uXXXX low surrogate and combine (Java format).
+                            let mut peek = chars.clone();
+                            if peek.next() == Some('\\') && peek.next() == Some('u') {
+                                let hex2: String = peek.by_ref().take(4).collect();
+                                if hex2.len() == 4 {
+                                    if let Ok(low) = u32::from_str_radix(&hex2, 16) {
+                                        if (0xDC00..0xE000).contains(&low) {
+                                            let cp =
+                                                0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+                                            if let Some(ch) = char::from_u32(cp) {
+                                                out.push(ch);
+                                                chars = peek;
+                                                continue;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            // Lone high surrogate: keep literally (defensive).
+                            out.push_str("\\u");
+                            out.push_str(&hex);
+                            continue;
+                        }
                         if let Some(ch) = char::from_u32(code) {
                             out.push(ch);
                             continue;
@@ -175,7 +200,16 @@ fn escape(raw: &str, is_key: bool) -> String {
                 out.push(' ');
             }
             c if (c as u32) < 0x20 || (c as u32) > 0x7e => {
-                let _ = write!(out, "\\u{:04x}", c as u32);
+                let cp = c as u32;
+                if cp > 0xFFFF {
+                    // Java escapes UTF-16 surrogate halves separately.
+                    let v = cp - 0x10000;
+                    let high = 0xD800 + (v >> 10);
+                    let low = 0xDC00 + (v & 0x3FF);
+                    let _ = write!(out, "\\u{:04x}\\u{:04x}", high, low);
+                } else {
+                    let _ = write!(out, "\\u{:04x}", cp);
+                }
             }
             c => out.push(c),
         }
@@ -257,6 +291,29 @@ mod tests {
         map.insert("lyricsTextSize".to_string(), "1,5".to_string());
         let parsed = load(&store(&map));
         assert_eq!(parsed, map);
+    }
+
+    #[test]
+    fn non_bmp_chars_roundtrip_as_surrogate_pairs() {
+        // Java escapes non-BMP chars as UTF-16 surrogate pair escapes.
+        let mut map = Properties::new();
+        map.insert("emoji".to_string(), "Party \u{1F600}".to_string());
+        let stored = store(&map);
+        assert!(
+            stored.contains("\\ud83d\\ude00"),
+            "expected surrogate pair escapes, got: {stored}"
+        );
+        let parsed = load(&stored);
+        assert_eq!(parsed, map, "emoji must roundtrip through store/load");
+        // Decoding a Java-written surrogate pair also works.
+        let java_written = "emoji=Party \\ud83d\\ude00\n";
+        assert_eq!(
+            load(java_written).get("emoji").map(String::as_str),
+            Some("Party \u{1F600}")
+        );
+        // A lone surrogate escape stays literal (defensive).
+        let lone = load("x=\\ud83d\n");
+        assert_eq!(lone.get("x").map(String::as_str), Some("\\ud83d"));
     }
 
     #[test]

@@ -256,6 +256,15 @@ Gesamtstand danach: **174 Tests**, fmt/clippy grün.
 
 Gesamtstand: **180 Tests**, fmt/clippy grün. Backup-Integrationsseite (Report-Feld) als Caller-Entscheidung offen dokumentiert.
 
+### 3.20 Secret-Store-Vertrag und Non-BMP-Fix (2026-12-30)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `settings/src/secret_store.rs` (Subagent impl-secretstore, im Workspace verifiziert) | `SecretStore`-Trait, `FileSecretStore` (Properties-Codec, atomar Temp+Rename, 0600 unter Unix, `open` legt Pfad an) und `MemorySecretStore`; dokumentierte Abweichungen: `contains` statt hasKey, `remove` -> bool, `keys()` sortiert, `flush` schreibt immer, `open` bei unlesbarer Datei = Err statt Recovery | 9 (43 in settings) |
+| `settings/src/properties.rs` (Bugfix) | **Non-BMP-Fix**: Der Subagent fand, dass Emoji als `\u1f600` (5 Hex-Ziffern) escaped wurden und nicht roundtrippten. Java escaped UTF-16-Surrogatpaare (`\ud83d\ude00`); escape() schreibt jetzt Paare, unescape() kombiniert sie; Lone-Surrogate bleiben literal | 1 neuer Test (Emoji-Roundtrip, Java-Format-Dekodierung, Lone-Surrogate) |
+
+Gesamtstand danach: **190 Tests**, fmt/clippy grün.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,
