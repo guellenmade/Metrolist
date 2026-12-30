@@ -2415,6 +2415,7 @@ dependencies = [
  "metrolist-core",
  "metrolist-db",
  "metrolist-settings",
+ "rusqlite",
  "serde",
  "serde_json",
  "zip",
@@ -2430,6 +2431,8 @@ version = "0.1.0"
 dependencies = [
  "metrolist-core",
  "rusqlite",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -11,10 +11,24 @@
 //!   hash reading) compatible with the original.
 //! * [`validate`]: `PRAGMA integrity_check` and `PRAGMA foreign_key_check`
 //!   validation for backup databases.
+//! * [`triggers`]: the history-stat trigger whitelist and the backup
+//!   validation rule that only whitelisted triggers with exact SQL may
+//!   remain in a restored database.
+//! * [`schema`]: parser for the original's Room schema JSON files
+//!   (`shared/schemas/.../36.json`..`73.json`).
 
+pub mod schema;
+pub mod triggers;
 pub mod validate;
 pub mod version;
 
+pub use schema::{
+    available_versions, load_schema, parse_schema, EntitySchema, FieldSchema, RoomSchema,
+    SchemaError, ViewSchema,
+};
+pub use triggers::{
+    check_trigger_whitelist, history_exclusion_triggers, TriggerViolation, TriggerViolationReason,
+};
 pub use validate::{
     validate_connection, validate_database_file, DatabaseValidation, ForeignKeyViolation,
 };

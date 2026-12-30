@@ -138,6 +138,24 @@ erwartete Schema beim Restore.
 
 Gesamtstand danach: **71 Tests**, fmt/clippy grün.
 
+### 3.10 Parallele Subagenten-Slices und Integration (2026-12-30)
+
+Auf Nutzerwunsch („baue am besten mit subagents") wurden zwei Schreib-Subagenten
+mit disjunkten Pfaden eingesetzt (je nur eine neue Datei, keine Manifest-/
+lib.rs-Edits, Verifikation durch den Hauptagenten im Workspace):
+
+| Subagent | Datei | Ergebnis |
+|---|---|---|
+| impl-keys | `settings/src/keys_public.rs` | 255 öffentliche Keys aus `PreferenceKeys.kt` (+4 Delegate-Keys), sortiert, ohne Duplikate/Secret-Überschneidung; 4 Tests grün im Workspace. Abweichung dokumentiert: ~220 weitere Delegate-Property-Keys aus `Settings.kt` nicht enthalten (Follow-up) |
+| impl-schema | `db/src/schema.rs` | Room-Schema-JSON-Parser (`parse_schema`/`load_schema`/`available_versions`, `RoomSchema` mit Entities/Fields/PKs/Views/Identity-Hash); 5 Tests grün im Workspace (27 Entities/3 Views in 73.json, alle Versionen 36–73 parsbar) |
+
+Eigene Slices in derselben Runde: `backup/tests/restore_flow.rs`
+(End-to-End-Restore-Flow: echte SQLite-DB → Backup schreiben → lesen →
+DB validieren → Settings anwenden, ohne Datenverlust; 2 Tests) und
+`db/src/triggers.rs` (Trigger-Whitelist mit exaktem SQL, 5 Tests).
+
+Gesamtstand danach: **87 Tests**, fmt/clippy grün.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,
