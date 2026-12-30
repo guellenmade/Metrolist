@@ -16,12 +16,19 @@
 //!   remain in a restored database.
 //! * [`schema`]: parser for the original's Room schema JSON files
 //!   (`shared/schemas/.../36.json`..`73.json`).
+//! * [`migrations_data`]: all 37 migration steps 36→73 as pure data
+//!   (SQL statements + Kotlin-logic flags), extracted from the original.
+//! * [`migrate`]: transactional migration runner over those steps.
 
+pub mod migrate;
+pub mod migrations_data;
 pub mod schema;
 pub mod triggers;
 pub mod validate;
 pub mod version;
 
+pub use migrate::{apply_migrations, MigrateError, MigrationOutcome};
+pub use migrations_data::{migration, migrations_from, MigrationStep, MIGRATIONS};
 pub use schema::{
     available_versions, load_schema, parse_schema, EntitySchema, FieldSchema, RoomSchema,
     SchemaError, ViewSchema,

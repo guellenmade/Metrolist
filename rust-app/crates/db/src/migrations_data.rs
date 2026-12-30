@@ -590,11 +590,16 @@ mod tests {
     fn contains_exactly_37_steps_without_gaps() {
         assert_eq!(MIGRATIONS.len(), 37);
         for (i, step) in MIGRATIONS.iter().enumerate() {
-            assert_eq!(step.from_version, 36 + i as u32, "from_version at index {i}");
+            assert_eq!(
+                step.from_version,
+                36 + i as u32,
+                "from_version at index {i}"
+            );
             assert_eq!(step.to_version, 37 + i as u32, "to_version at index {i}");
             if i > 0 {
                 assert_eq!(
-                    MIGRATIONS[i - 1].to_version, step.from_version,
+                    MIGRATIONS[i - 1].to_version,
+                    step.from_version,
                     "gap before index {i}"
                 );
             }
@@ -607,7 +612,10 @@ mod tests {
     fn migration_lookup() {
         assert!(migration(36, 37).is_some());
         assert!(migration(1, 2).is_none());
-        assert!(migration(37, 36).is_none(), "reverse direction must not match");
+        assert!(
+            migration(37, 36).is_none(),
+            "reverse direction must not match"
+        );
         assert!(migration(72, 73).is_some());
         assert!(migration(73, 74).is_none());
     }

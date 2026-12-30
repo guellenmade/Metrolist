@@ -54,6 +54,8 @@ pub struct EntitySchema {
     pub fields: Vec<FieldSchema>,
     /// Primary key column names (`primaryKey.columnNames`).
     pub primary_key: Vec<String>,
+    /// Room's `CREATE TABLE` statement for the entity (`createSql`).
+    pub create_sql: String,
 }
 
 /// Schema of one column (a `fields[]` entry).
@@ -157,6 +159,8 @@ struct EntityDto {
     fields: Vec<FieldDto>,
     #[serde(rename = "primaryKey", default)]
     primary_key: PrimaryKeyDto,
+    #[serde(rename = "createSql", default)]
+    create_sql: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -198,6 +202,7 @@ impl From<SchemaFile> for RoomSchema {
                         })
                         .collect(),
                     primary_key: entity.primary_key.column_names,
+                    create_sql: entity.create_sql,
                 })
                 .collect(),
             views: database

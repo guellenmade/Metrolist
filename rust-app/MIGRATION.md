@@ -184,6 +184,25 @@ eine direkte Dependency der backup-Crate (fuer die Restore-Validierung).
 Gesamtstand danach: **112 Tests**, fmt/clippy grün. Der Backup-Pfad ist
 damit vollstaendig prüfbar: Archiv → Manifest → DB → Settings → Legacy.
 
+### 3.14 Migrationsdaten, Runner und VideoType (2026-12-30)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `db/src/migrations_data.rs` (Subagent impl-migrations; durch breites `git add` vor Review committed, hier verdrahtet+verifiziert) | Alle **37 Migrationsschritte 36→73** mit **139 SQL-Statements**, per Parser-Skript byte-identisch aus `MusicDatabase.kt`/`DatabaseMigrations.kt`/`BooleanDefaultsMigration.kt`/`LegacyUserLyricsRecovery.kt` extrahiert; 4 Schritte mit `has_kotlin_logic` (36→37, 37→38 No-op, 38→39, 46→47) dokumentiert | 6 (in db) |
+| `db/src/migrate.rs` | Transaktionaler Runner: Upfront-Planung (Kontiguitaet, Erreichbarkeit, Kotlin-Logic-Pruefung **bevor** irgendetwas angewendet wird), pro Schritt eine Transaktion inkl. `PRAGMA user_version`, Rollback bei Fehler; strikter Modus lehnt Kotlin-Logic-Schritte ab, Lenient-Modus wendet SQL an und meldet die Luecken | 9 synthetische + 2 **Echtdaten**-Tests |
+| `db/src/schema.rs` (Erweiterung) | `create_sql` je Entity aus den Room-Schema-JSONs (fuer das Bauen historischer DB-Formen in Tests) | bestehende 5 weiter gruen |
+| `core/src/video_type.rs` | `MusicVideoType` + `parse_music_video_type`/`is_video_type`/`is_live_type`/`is_official_video_type`/`is_uploaded_type` — 1:1-Port von `model/VideoType.kt` inkl. Marker-Reihenfolge | 5 |
+
+**Echtdaten-Befund (empirisch, als Test festgenagelt):** Auf einer aus
+`36.json` gebauten DB laufen im Lenient-Modus die Schritte 36→37 und
+37→38 durch (user_version 38); 38→39 schlaegt fehl (`no such table:
+speed_dial`), weil die Kotlin-Guard-Logik nicht portiert ist. Im
+strikten Modus wird die echte Kette bereits bei 36→37 abgelehnt, ohne
+dass etwas angewendet wird. Quelle <36 wird abgelehnt (Legacy-
+Konvertierung nicht portiert).
+
+Gesamtstand danach: **135 Tests**, fmt/clippy grün (2 `needless_borrow`-Lints behoben).
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,
