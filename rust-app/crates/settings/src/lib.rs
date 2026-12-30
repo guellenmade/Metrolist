@@ -11,10 +11,15 @@
 //!   compatible with the original (`XdgUtils`, `PortableMode`),
 //! * [`properties`]: `java.util.Properties`-compatible load/store for
 //!   reading and writing existing `settings.properties` files without
-//!   data loss.
+//!   data loss,
+//! * [`store`]: typed settings store over `settings.properties` with the
+//!   original's lenient getter semantics, blob-key routing, atomic writes
+//!   and batch application for backup restores.
 
 pub mod paths;
 pub mod properties;
+pub mod store;
 
 pub use paths::{AppPaths, BaseDirs};
 pub use properties::{load, store, Properties};
+pub use store::{format_java_float, AppliedBatch, SettingEntry, SettingsStore};

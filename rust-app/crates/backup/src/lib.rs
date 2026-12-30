@@ -13,11 +13,16 @@
 //! * [`archive`]: ZIP container reading with the original's size limits
 //!   ([`manifest::limits`]), required-entry checks and legacy
 //!   `settings.preferences_pb` detection.
+//! * [`portable`]: applying `settings.json` payloads to a
+//!   `metrolist-settings` store (restore path), including the
+//!   no-data-loss migration fixture test.
 
 pub mod archive;
 pub mod manifest;
+pub mod portable;
 
 pub use archive::{read_backup_archive, ArchiveError, BackupArchive};
+pub use portable::apply_portable_settings;
 
 pub use manifest::{
     parse_manifest, parse_portable_settings, validate_manifest, validate_portable_settings,

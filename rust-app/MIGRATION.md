@@ -99,6 +99,22 @@ Rust-seitige Vergleichsaufnahmen.
 
 Damit sind **alle vier Zielsysteme (Linux x86_64, Linux ARM64, Windows x86_64, Windows ARM64) für den Workspace-Stand tatsächlich gebaut und getestet** — allerdings nur für das Skelett, nicht für eine funktionsfähige App. Die GitHub-gehosteten ARM-Runner (ubuntu-24.04-arm, windows-11-arm) waren auf dem öffentlichen Fork verfügbar.
 
+### 3.7 SettingsStore und Backup-Restore-Anwendung (2026-12-30)
+
+Fünfter und sechster Slice, an die Original-Semantiken aus
+`PlatformSettings.desktop.kt` angelehnt (vorher per grep verifiziert:
+alles wird als String gespeichert, typisierte Getter fallen bei
+Parse-Fehler auf den Default zurück, Blob-Keys liegen in
+`settings-blobs/`):
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `settings/src/store.rs` | `SettingsStore`: lenient/stricte typisierte Getter, Setter mit Java-Float-Formatierung, Blob-Key-Routing, atomare Writes (Temp+Rename), `apply_batch` mit Secret-Partitionierung | 7 neue (22 in settings) |
+| `backup/src/portable.rs` | `apply_portable_settings`: validiertes Anwenden eines `settings.json`-Backups auf den Store inkl. **Migrations-Fixture-Test ohne Datenverlust** (Legacy-Keys bleiben, Remove-Keys weg, Secrets nie im Public Store/auf Disk) | 2 neue (25 in backup) |
+
+Gesamtstand danach: **58 Tests**, fmt/clippy grün. Ein Clippy-Fund
+(`bool_assert_comparison`) wurde behoben.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,

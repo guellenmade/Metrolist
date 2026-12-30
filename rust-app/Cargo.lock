@@ -2414,6 +2414,7 @@ version = "0.1.0"
 dependencies = [
  "metrolist-core",
  "metrolist-db",
+ "metrolist-settings",
  "serde",
  "serde_json",
  "zip",
