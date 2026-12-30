@@ -1,0 +1,348 @@
+//! HTTP transport abstraction and Innertube request building for the
+//! YouTube client contract.
+//!
+//! The transport is a narrow trait so the client can be tested with mocks
+//! and later backed by any HTTP library (reqwest/ureq — decision open, see
+//! `DEPENDENCIES.md`). Request building follows the original's Innertube
+//! usage (`WEB_REMIX` client, `music.youtube.com/youtubei/v1/...`,
+//! bounded responses per `network/BoundedResponse.kt`).
+
+use std::error::Error;
+use std::fmt;
+
+/// An outgoing HTTP request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HttpRequest {
+    pub method: String,
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+
+impl HttpRequest {
+    pub fn post(url: impl Into<String>, body: Vec<u8>) -> Self {
+        Self {
+            method: "POST".to_string(),
+            url: url.into(),
+            headers: Vec::new(),
+            body,
+        }
+    }
+
+    pub fn with_header(mut self, name: &str, value: &str) -> Self {
+        self.headers.push((name.to_string(), value.to_string()));
+        self
+    }
+
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+/// An incoming HTTP response.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HttpResponse {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+
+impl HttpResponse {
+    /// Body as UTF-8 text, enforcing a hard size limit like the original's
+    /// `bodyAsTextLimited` (`BoundedResponse.kt`).
+    pub fn body_text_limited(&self, limit: usize) -> Result<String, TransportError> {
+        if self.body.len() > limit {
+            return Err(TransportError::ResponseTooLarge {
+                size: self.body.len(),
+                limit,
+            });
+        }
+        String::from_utf8(self.body.clone()).map_err(|_| TransportError::InvalidUtf8)
+    }
+}
+
+/// Transport-level failures.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TransportError {
+    /// The transport itself failed (network, TLS, ...).
+    Io(String),
+    /// Response body exceeded the caller's limit.
+    ResponseTooLarge { size: usize, limit: usize },
+    /// Response body was not valid UTF-8 where text was expected.
+    InvalidUtf8,
+    /// Non-success HTTP status.
+    Status(u16),
+}
+
+impl fmt::Display for TransportError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(message) => write!(f, "transport error: {message}"),
+            Self::ResponseTooLarge { size, limit } => {
+                write!(f, "response body of {size} bytes exceeds limit of {limit}")
+            }
+            Self::InvalidUtf8 => write!(f, "response body is not valid UTF-8"),
+            Self::Status(status) => write!(f, "unexpected HTTP status {status}"),
+        }
+    }
+}
+
+impl Error for TransportError {}
+
+/// The narrow HTTP port the YouTube client is written against.
+pub trait HttpTransport {
+    fn execute(&self, request: &HttpRequest) -> Result<HttpResponse, TransportError>;
+}
+
+/// Innertube client constants of the original (WEB_REMIX is the dominant
+/// client, used 67× per the inventory).
+pub const INNERTUBE_BASE_URL: &str = "https://music.youtube.com/youtubei/v1";
+pub const CLIENT_NAME_WEB_REMIX: &str = "WEB_REMIX";
+pub const CLIENT_VERSION_WEB_REMIX: &str = "1.20260615.03.00";
+
+/// Default response limits of the original (`YouTubeRepository.kt`):
+/// small responses 2 MiB, player/next 4 MiB, feeds 16 MiB.
+pub const SMALL_RESPONSE_LIMIT: usize = 2 * 1024 * 1024;
+pub const PLAYER_NEXT_RESPONSE_LIMIT: usize = 4 * 1024 * 1024;
+pub const FEED_RESPONSE_LIMIT: usize = 16 * 1024 * 1024;
+
+/// Innertube client built on a [`HttpTransport`].
+pub struct InnerTubeClient<T: HttpTransport> {
+    transport: T,
+    api_key: String,
+    client_name: String,
+    client_version: String,
+    content_language: String,
+    content_country: String,
+}
+
+impl<T: HttpTransport> InnerTubeClient<T> {
+    pub fn new(
+        transport: T,
+        api_key: impl Into<String>,
+        client_name: impl Into<String>,
+        client_version: impl Into<String>,
+        content_language: impl Into<String>,
+        content_country: impl Into<String>,
+    ) -> Self {
+        Self {
+            transport,
+            api_key: api_key.into(),
+            client_name: client_name.into(),
+            client_version: client_version.into(),
+            content_language: content_language.into(),
+            content_country: content_country.into(),
+        }
+    }
+
+    /// Builds the JSON `context` object the original sends with every
+    /// Innertube request.
+    pub fn context_json(&self) -> String {
+        format!(
+            "{{\"context\":{{\"client\":{{\"clientName\":\"{}\",\"clientVersion\":\"{}\",\"hl\":\"{}\",\"gl\":\"{}\"}}}}}}",
+            self.client_name, self.client_version, self.content_language, self.content_country
+        )
+    }
+
+    /// Builds a `browse` request for a browse id (feed/library/etc.).
+    pub fn browse_request(&self, browse_id: &str, params: Option<&str>) -> HttpRequest {
+        let mut body = format!(
+            "{{\"context\":{{\"client\":{{\"clientName\":\"{}\",\"clientVersion\":\"{}\",\"hl\":\"{}\",\"gl\":\"{}\"}}}},\"browseId\":\"{}\"",
+            self.client_name,
+            self.client_version,
+            self.content_language,
+            self.content_country,
+            browse_id
+        );
+        if let Some(params) = params {
+            body.push_str(&format!(",\"params\":\"{params}\""));
+        }
+        body.push_str("}}");
+        HttpRequest::post(
+            format!("{INNERTUBE_BASE_URL}/browse?key={}", self.api_key),
+            body.into_bytes(),
+        )
+        .with_header("Content-Type", "application/json")
+    }
+
+    /// Executes a request through the transport and enforces a success
+    /// status, like the original's `expectSuccess = false` handling with
+    /// explicit status checks.
+    pub fn execute(&self, request: &HttpRequest) -> Result<HttpResponse, TransportError> {
+        let response = self.transport.execute(request)?;
+        if !(200..300).contains(&response.status) {
+            return Err(TransportError::Status(response.status));
+        }
+        Ok(response)
+    }
+
+    /// Executes a `browse` request and returns the body text within the
+    /// feed limit.
+    pub fn browse(&self, browse_id: &str, params: Option<&str>) -> Result<String, TransportError> {
+        let request = self.browse_request(browse_id, params);
+        let response = self.execute(&request)?;
+        response.body_text_limited(FEED_RESPONSE_LIMIT)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    /// Test double recording requests and returning canned responses.
+    struct MockTransport {
+        requests: Mutex<Vec<HttpRequest>>,
+        response: Result<HttpResponse, TransportError>,
+    }
+
+    impl MockTransport {
+        fn returning(response: HttpResponse) -> Self {
+            Self {
+                requests: Mutex::new(Vec::new()),
+                response: Ok(response),
+            }
+        }
+
+        fn failing(error: TransportError) -> Self {
+            Self {
+                requests: Mutex::new(Vec::new()),
+                response: Err(error),
+            }
+        }
+    }
+
+    impl HttpTransport for MockTransport {
+        fn execute(&self, request: &HttpRequest) -> Result<HttpResponse, TransportError> {
+            self.requests.lock().unwrap().push(request.clone());
+            self.response.clone()
+        }
+    }
+
+    fn client(transport: MockTransport) -> InnerTubeClient<MockTransport> {
+        InnerTubeClient::new(
+            transport,
+            "test-api-key",
+            CLIENT_NAME_WEB_REMIX,
+            CLIENT_VERSION_WEB_REMIX,
+            "en",
+            "US",
+        )
+    }
+
+    #[test]
+    fn browse_request_builds_innertube_url_and_body() {
+        let transport = MockTransport::returning(HttpResponse {
+            status: 200,
+            headers: vec![],
+            body: b"{}".to_vec(),
+        });
+        let client = client(transport);
+        let request = client.browse_request("FEmusic_home", Some("param123"));
+        assert_eq!(
+            request.url,
+            format!("{INNERTUBE_BASE_URL}/browse?key=test-api-key")
+        );
+        assert_eq!(request.method, "POST");
+        assert_eq!(request.header("Content-Type"), Some("application/json"));
+        let body = String::from_utf8(request.body).expect("utf8");
+        assert!(body.contains("\"browseId\":\"FEmusic_home\""), "{body}");
+        assert!(body.contains("\"params\":\"param123\""), "{body}");
+        assert!(body.contains("\"clientName\":\"WEB_REMIX\""), "{body}");
+        assert!(body.contains("\"hl\":\"en\""), "{body}");
+        assert!(body.contains("\"gl\":\"US\""), "{body}");
+    }
+
+    #[test]
+    fn browse_without_params_omits_params_field() {
+        let transport = MockTransport::returning(HttpResponse {
+            status: 200,
+            headers: vec![],
+            body: b"{}".to_vec(),
+        });
+        let client = client(transport);
+        let request = client.browse_request("FEmusic_home", None);
+        let body = String::from_utf8(request.body).expect("utf8");
+        assert!(!body.contains("\"params\""), "{body}");
+    }
+
+    #[test]
+    fn browse_executes_through_transport_and_returns_body() {
+        let transport = MockTransport::returning(HttpResponse {
+            status: 200,
+            headers: vec![],
+            body: b"{\"contents\":{}}".to_vec(),
+        });
+        let client = client(transport);
+        let body = client.browse("FEmusic_home", None).expect("browse");
+        assert_eq!(body, "{\"contents\":{}}");
+        let recorded = client.transport.requests.lock().unwrap();
+        assert_eq!(recorded.len(), 1);
+        assert!(recorded[0].url.contains("/browse?key=test-api-key"));
+    }
+
+    #[test]
+    fn non_success_status_is_an_error() {
+        let transport = MockTransport::returning(HttpResponse {
+            status: 429,
+            headers: vec![],
+            body: vec![],
+        });
+        let client = client(transport);
+        assert_eq!(
+            client.browse("FEmusic_home", None),
+            Err(TransportError::Status(429))
+        );
+    }
+
+    #[test]
+    fn transport_failure_propagates() {
+        let transport = MockTransport::failing(TransportError::Io("offline".to_string()));
+        let client = client(transport);
+        assert_eq!(
+            client.browse("FEmusic_home", None),
+            Err(TransportError::Io("offline".to_string()))
+        );
+    }
+
+    #[test]
+    fn body_limit_is_enforced() {
+        let response = HttpResponse {
+            status: 200,
+            headers: vec![],
+            body: vec![b'x'; 100],
+        };
+        assert!(response.body_text_limited(100).is_ok());
+        assert_eq!(
+            response.body_text_limited(99),
+            Err(TransportError::ResponseTooLarge {
+                size: 100,
+                limit: 99
+            })
+        );
+    }
+
+    #[test]
+    fn invalid_utf8_body_is_rejected() {
+        let response = HttpResponse {
+            status: 200,
+            headers: vec![],
+            body: vec![0xff, 0xfe],
+        };
+        assert_eq!(
+            response.body_text_limited(100),
+            Err(TransportError::InvalidUtf8)
+        );
+    }
+
+    #[test]
+    fn header_lookup_is_case_insensitive() {
+        let request = HttpRequest::post("https://example.invalid", vec![])
+            .with_header("Content-Type", "application/json");
+        assert_eq!(request.header("content-type"), Some("application/json"));
+        assert_eq!(request.header("X-Missing"), None);
+    }
+}

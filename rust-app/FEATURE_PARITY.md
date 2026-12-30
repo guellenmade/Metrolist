@@ -44,7 +44,7 @@ Status-Legende: ✅ implementiert + verifiziert · 🟡 Skelett/teilweise · ❌
 
 | Funktion | Status | Nachweis/Anmerkung |
 |---|---|---|
-| InnerTube-Client (Suche, Browse, Player/Streams, Library, History, Playlists, Likes, Uploads, Radio, Tracking) | ⚠️ | **InnerTubeX-Nachbau nötig** (extern, Commit-gepinnt `9470423…`); Remote-Cipher-Konfig (`faraday`) |
+| InnerTube-Client (Suche, Browse, Player/Streams, Library, History, Playlists, Likes, Uploads, Radio, Tracking) | 🟡 Vertrags-Schicht implementiert (`youtube/src/client.rs`: `HttpTransport`-Port, Request/Response-Typen mit den Original-Limits 2/4/16 MiB, Innertube-Konstanten WEB_REMIX, `InnerTubeClient` Request-Builder/Executor mit Mock-Transport, 8 Tests). Offen: echte HTTP-Implementierung, Endpunkte, Parser, Auth | **InnerTubeX-Nachbau nötig** (extern, Commit-gepinnt `9470423…`); Remote-Cipher-Konfig (`faraday`) |
 | Anonyme Nutzung (signed-out, Visitor-Data) | ❌ | Fixtures vorhanden (`resources/youtube/*.json`); Live-Tests nur opt-in |
 | Cookie-Auth (SAPISID/visitorData/dataSyncId, Session-Maschine, Brand-Accounts) | ❌ | NIEMALS als live verifiziert darstellen; Mock/Fixture-Tests Pflicht |
 | PoToken/BotGuard (WebView-Minting) | ⚠️ | **Konflikt mit "kein WebView"-Constraint — Klärungsbedarf** (`ARCHITECTURE.md` §5.2) |

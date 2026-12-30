@@ -211,6 +211,16 @@ Gesamtstand danach: **135 Tests**, fmt/clippy grün (2 `needless_borrow`-Lints b
 
 Damit ist der Settings-Backup-Kreis geschlossen: Store → Export → ZIP schreiben → ZIP lesen → Validieren → Anwenden. Gesamtstand: **137 Tests**, fmt/clippy grün.
 
+### 3.16 YouTube-Vertragsschicht (2026-12-30)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `youtube/src/client.rs` | `HttpTransport`-Port (bewusst ohne HTTP-Bibliothek, Entscheidung offen), `HttpRequest`/`HttpResponse` mit `body_text_limited` (Original-Limits 2/4/16 MiB aus `BoundedResponse.kt`/`YouTubeRepository.kt`), Innertube-Konstanten (WEB_REMIX), `InnerTubeClient` mit `browse_request`/`execute`/`browse` gegen Mock-Transport | 8 |
+
+Gesamtstand danach: **145 Tests**, fmt/clippy grün. Die YouTube-Crate hat
+damit ihre Vertragsschicht; echte HTTP-Anbindung (reqwest/ureq —
+Entscheidung offen) und Endpunkt-Parser folgen.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,
