@@ -10,8 +10,14 @@
 //!   ([`PortableSettings`]) models with validation compatible with the
 //!   original (format versions, platform enum, setting types, database
 //!   version gate via `metrolist-db`).
+//! * [`archive`]: ZIP container reading with the original's size limits
+//!   ([`manifest::limits`]), required-entry checks and legacy
+//!   `settings.preferences_pb` detection.
 
+pub mod archive;
 pub mod manifest;
+
+pub use archive::{read_backup_archive, ArchiveError, BackupArchive};
 
 pub use manifest::{
     parse_manifest, parse_portable_settings, validate_manifest, validate_portable_settings,

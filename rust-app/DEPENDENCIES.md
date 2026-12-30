@@ -11,6 +11,7 @@ Stand: Session 2026-12-29. Pflicht laut Auftrag: Jede native Bibliothek/FFI und 
 | `rusqlite` | 0.44 (Feature `bundled`) | SQLite-Zugriff für DB-Crate (Versions-Gate, spätere Migrationen); gebündeltes SQLite, kein System-SQLite nötig | MIT | alle vier | **Ja** | Aktiv gepflegt |
 | `serde` | 1.x (derive) | Serialisierung der Backup-/Settings-Modelle | MIT OR Apache-2.0 | alle vier | **Ja** | Aktiv gepflegt |
 | `serde_json` | 1.0.157 | JSON-Parsing von `backup.json`/`settings.json` | MIT OR Apache-2.0 | alle vier | **Ja** | Aktiv gepflegt |
+| `zip` | 7.3.0 | ZIP-Container für Backups (Lesen mit Limits); Achtung: der Reader kollabiert doppelte Namen intern — Duplikat-Erkennung erfolgt daher über einen eigenen Central-Directory-Scan in `archive.rs` | MIT | alle vier | **Ja** | Aktiv gepflegt |
 
 Features von `slint`: `std`, `backend-winit`, `renderer-software` (tiny-skia, pure Rust — keine GPU/System-GL-Abhängigkeit, CI-freundlich), `compat-1-18` (von Slint 1.19 zwingend verlangt).
 
