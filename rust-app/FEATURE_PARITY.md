@@ -31,7 +31,7 @@ Status-Legende: ✅ implementiert + verifiziert · 🟡 Skelett/teilweise · ❌
 | Migrationen 36→73 (37 Stück, SQL + Kotlin-Logik, Recovery-Tabellen) | ❌ | 15 Desktop-Migrationstests + `HistoricalDatabaseFixture` als Spezifikation |
 | Downgrade-Schutz, Backup-Restore ab Version 1 oder 36..73 | ❌ | `data.md` |
 | Settings: ~250 Keys, ~465 Delegates, Typ-Registry, Ordinal-Enums | ❌ | `PreferenceKeys.kt`-Inventar in `data.md` |
-| Settings-Persistenz: `settings.properties` (Properties-Semantik), Blobs, atomare Writes, XDG-/Windows-Pfade, Portable Mode | ❌ | Pfade verifiziert (`desktop.md`) |
+| Settings-Persistenz: `settings.properties` (Properties-Semantik), Blobs, atomare Writes, XDG-/Windows-Pfade, Portable Mode | 🟡 | **Teil implementiert + getestet**: XDG-/Portable-Pfadauflösung (`crates/settings/src/paths.rs`, 6 Tests) und `java.util.Properties`-kompatibles Load/Store (`crates/settings/src/properties.rs`, 9 Tests inkl. Fixture-Roundtrip). Offen: typisierte Key-Registry (~250 Keys), Blobs, atomare Writes, Secret Stores |
 | Secret Stores: Windows DPAPI, Linux libsecret, (macOS MLSK1) | ❌ | Formate/Attribute exakt dokumentiert; Bestandsdateien müssen lesbar bleiben |
 | Legacy-Settings-Migrationen (Aliase, DataStore, `preferences_pb`) | ❌ | `LegacySettingsMigrationTest` als Spezifikation |
 | Backup: ZIP v2 (Manifest/Settings/DB), Limits, Validierung (integrity_check, Identity-Hash, Trigger-Whitelist) | ❌ | `BackupFormatTest`/`BackupDatabaseValidationTest` als Spezifikation |
