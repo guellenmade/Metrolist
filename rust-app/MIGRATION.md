@@ -124,6 +124,20 @@ Gesamtstand danach: **58 Tests**, fmt/clippy grün. Ein Clippy-Fund
 
 Gesamtstand danach: **67 Tests**, fmt/clippy grün.
 
+### 3.9 DB-Validierung fuer Backups (2026-12-30)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `db/src/validate.rs` | `validate_connection`/`validate_database_file`: `PRAGMA integrity_check` (ok genau bei einer `ok`-Zeile) und `PRAGMA foreign_key_check` mit strukturierten Violations; Read-only-Oeffnung | 4 neue (11 in db) |
+
+Tests decken ab: valide DB besteht beide Checks, Foreign-Key-Verletzung wird
+strukturiert gemeldet, **abgeschnittene DB-Datei wird abgelehnt** (Err oder
+integrity_ok=false), fehlende Datei ist ein Fehler. Offen: Trigger-Whitelist
+(`HISTORY_EXCLUSION_TRIGGERS`) und Identity-Hash-Abgleich gegen das
+erwartete Schema beim Restore.
+
+Gesamtstand danach: **71 Tests**, fmt/clippy grün.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,

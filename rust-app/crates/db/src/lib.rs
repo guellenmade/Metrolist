@@ -9,9 +9,15 @@
 //! * [`version`]: the database version gate (`PRAGMA user_version`,
 //!   downgrade protection, backup-restore version acceptance, Room identity
 //!   hash reading) compatible with the original.
+//! * [`validate`]: `PRAGMA integrity_check` and `PRAGMA foreign_key_check`
+//!   validation for backup databases.
 
+pub mod validate;
 pub mod version;
 
+pub use validate::{
+    validate_connection, validate_database_file, DatabaseValidation, ForeignKeyViolation,
+};
 pub use version::{
     check_database_version, read_database_info, require_supported_backup_database_version,
     DatabaseInfo, DatabaseVersionError, CURRENT_DATABASE_VERSION, LEGACY_BACKUP_DATABASE_VERSION,
