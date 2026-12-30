@@ -175,6 +175,15 @@ Gesamtstand danach: **98 Tests**, fmt/clippy grün (4 `unnecessary_cast`-Lints b
 Gesamtstand danach: **109 Tests**, fmt/clippy grün. `rusqlite` ist jetzt auch
 eine direkte Dependency der backup-Crate (fuer die Restore-Validierung).
 
+### 3.13 Gesamt-Backup-Validierung (2026-12-30)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `backup/src/validate.rs` (Erweiterung) | `validate_backup_archive`: Ein-Aufruf-Report fuer ein komplettes Backup-Archiv — Container lesen, DB validieren (Versions-Gate/Integrity/FK/Trigger), Legacy-Protobuf dekodieren; `BackupValidationReport::is_restorable()` | 3 neue (52 in backup) |
+
+Gesamtstand danach: **112 Tests**, fmt/clippy grün. Der Backup-Pfad ist
+damit vollstaendig prüfbar: Archiv → Manifest → DB → Settings → Legacy.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,

@@ -117,6 +117,59 @@ fn validate_file(path: &std::path::Path) -> Result<RestoredDatabaseReport, Resto
     })
 }
 
+/// Full report for a backup archive: container, manifest, settings and
+/// database validation in one call.
+#[derive(Debug)]
+pub struct BackupValidationReport {
+    pub archive: crate::archive::BackupArchive,
+    pub database: Option<RestoredDatabaseReport>,
+    /// Decoded legacy `settings.preferences_pb` entries when present and
+    /// decodable.
+    pub legacy_settings: Option<Vec<(String, crate::legacy_prefs::LegacyValue)>>,
+}
+
+impl BackupValidationReport {
+    /// True when the archive is restorable: database report acceptable (or
+    /// no database — impossible after reading, kept for totality) and no
+    /// legacy decode failure.
+    pub fn is_restorable(&self) -> bool {
+        self.database.as_ref().is_none_or(|r| r.is_acceptable())
+    }
+}
+
+/// Reads a backup archive and validates its database and legacy settings.
+///
+/// Container/manifest/settings errors are hard errors; database problems
+/// are reported in the returned [`BackupValidationReport`] so callers can
+/// inspect them (mirroring the original's staged validation).
+pub fn validate_backup_archive(
+    bytes: &[u8],
+) -> Result<BackupValidationReport, RestoreValidationError> {
+    let archive = crate::archive::read_backup_archive(bytes).map_err(|e| {
+        RestoreValidationError::Io(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            e.to_string(),
+        ))
+    })?;
+    let database = validate_restored_database(&archive.database).map(Some)?;
+    let legacy_settings = archive
+        .legacy_settings
+        .as_deref()
+        .map(crate::legacy_prefs::decode_legacy_preferences)
+        .transpose()
+        .map_err(|e| {
+            RestoreValidationError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                e.to_string(),
+            ))
+        })?;
+    Ok(BackupValidationReport {
+        archive,
+        database,
+        legacy_settings,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -221,5 +274,117 @@ mod tests {
     #[test]
     fn garbage_bytes_are_an_error() {
         assert!(validate_restored_database(b"not a database").is_err());
+    }
+
+    // --- validate_backup_archive (full archive report) ---
+
+    fn sample_manifest() -> crate::manifest::BackupManifest {
+        crate::manifest::BackupManifest {
+            format_version: 2,
+            platform: crate::manifest::BackupPlatform::Desktop,
+            database_version: Some(CURRENT_DATABASE_VERSION),
+        }
+    }
+
+    #[test]
+    fn full_archive_report_is_restorable() {
+        let db_bytes = create_db(&format!(
+            "PRAGMA user_version = {CURRENT_DATABASE_VERSION};
+             CREATE TABLE song (id TEXT PRIMARY KEY, title TEXT);"
+        ));
+        let settings = crate::manifest::PortableSettings {
+            format_version: 1,
+            entries: vec![crate::manifest::PortableSetting {
+                key: "themeMode".to_string(),
+                setting_type: crate::manifest::SettingType::String,
+                value: "DARK".to_string(),
+            }],
+        };
+        let bytes = crate::writer::write_backup_archive(&crate::writer::BackupArchiveInput {
+            manifest: &sample_manifest(),
+            settings: Some(&settings),
+            database: &db_bytes,
+        })
+        .expect("write");
+        let report = validate_backup_archive(&bytes).expect("validate archive");
+        assert!(report.is_restorable());
+        assert!(report.database.is_some());
+        assert_eq!(report.archive.manifest.format_version, 2);
+        assert!(report.archive.settings.is_some());
+        assert!(report.legacy_settings.is_none());
+    }
+
+    #[test]
+    fn legacy_archive_decodes_protobuf_settings() {
+        // Build a legacy-style archive manually: manifest v1 + protobuf
+        // settings entry + db.
+        let db_bytes =
+            create_db("PRAGMA user_version = 1; CREATE TABLE song (id TEXT PRIMARY KEY);");
+        // protobuf: entry key "themeMode", value string field 5 "DARK"
+        let mut value_payload = vec![0x2a, 0x04]; // field 5, wire 2, len 4
+        value_payload.extend_from_slice(b"DARK");
+        let mut inner = vec![0x0a, 0x09]; // field 1, wire 2, len 9
+        inner.extend_from_slice(b"themeMode");
+        inner.push(0x12); // field 2, wire 2
+        inner.push(value_payload.len() as u8);
+        inner.extend_from_slice(&value_payload);
+        let mut entry = vec![0x0a, inner.len() as u8]; // top-level field 1, wire 2
+        entry.extend_from_slice(&inner);
+
+        let cursor = std::io::Cursor::new(Vec::new());
+        let mut writer = zip::ZipWriter::new(cursor);
+        let options = zip::write::FileOptions::<'static, ()>::DEFAULT;
+        use std::io::Write;
+        writer
+            .start_file(crate::manifest::BACKUP_MANIFEST_ENTRY, options)
+            .unwrap();
+        writer
+            .write_all(br#"{"formatVersion":1,"platform":"ANDROID","databaseVersion":1}"#)
+            .unwrap();
+        writer
+            .start_file(crate::manifest::LEGACY_SETTINGS_ENTRY, options)
+            .unwrap();
+        writer.write_all(&entry).unwrap();
+        writer
+            .start_file(crate::manifest::BACKUP_DATABASE_ENTRY, options)
+            .unwrap();
+        writer.write_all(&db_bytes).unwrap();
+        let bytes = writer.finish().unwrap().into_inner();
+
+        let report = validate_backup_archive(&bytes).expect("validate archive");
+        assert!(report.is_restorable());
+        let legacy = report.legacy_settings.expect("legacy decoded");
+        assert_eq!(legacy.len(), 1);
+        assert_eq!(legacy[0].0, "themeMode");
+        assert_eq!(
+            legacy[0].1,
+            crate::legacy_prefs::LegacyValue::String("DARK".to_string())
+        );
+    }
+
+    #[test]
+    fn legacy_archive_with_broken_protobuf_is_an_error() {
+        let db_bytes =
+            create_db("PRAGMA user_version = 1; CREATE TABLE song (id TEXT PRIMARY KEY);");
+        let cursor = std::io::Cursor::new(Vec::new());
+        let mut writer = zip::ZipWriter::new(cursor);
+        let options = zip::write::FileOptions::<'static, ()>::DEFAULT;
+        use std::io::Write;
+        writer
+            .start_file(crate::manifest::BACKUP_MANIFEST_ENTRY, options)
+            .unwrap();
+        writer
+            .write_all(br#"{"formatVersion":1,"platform":"ANDROID","databaseVersion":1}"#)
+            .unwrap();
+        writer
+            .start_file(crate::manifest::LEGACY_SETTINGS_ENTRY, options)
+            .unwrap();
+        writer.write_all(&[0xff, 0xff, 0xff]).unwrap(); // broken protobuf
+        writer
+            .start_file(crate::manifest::BACKUP_DATABASE_ENTRY, options)
+            .unwrap();
+        writer.write_all(&db_bytes).unwrap();
+        let bytes = writer.finish().unwrap().into_inner();
+        assert!(validate_backup_archive(&bytes).is_err());
     }
 }

@@ -33,7 +33,10 @@ pub mod writer;
 pub use archive::{read_backup_archive, ArchiveError, BackupArchive};
 pub use legacy_prefs::{decode_legacy_preferences, LegacyPrefsError, LegacyValue};
 pub use portable::apply_portable_settings;
-pub use validate::{validate_restored_database, RestoreValidationError, RestoredDatabaseReport};
+pub use validate::{
+    validate_backup_archive, validate_restored_database, BackupValidationReport,
+    RestoreValidationError, RestoredDatabaseReport,
+};
 pub use writer::{write_backup_archive, BackupArchiveInput};
 
 pub use manifest::{
