@@ -9,6 +9,7 @@ Kurzfassung:
 
 - `docs/baseline/onboarding-welcome-dark-01.png` — Onboarding (Frischprofil, Dark)
 - `docs/baseline/home-dark-anonymous-01.png` — Home-Hauptbildschirm mit Desktop-Navigation (Home/Library/History/Statistics/Together), Top-Bar und Speed-dial-Raster; anonyme Session, Onboarding via `desktopOnboardingComplete=true` im isolierten Profil übersprungen
+- `docs/baseline/home-light-anonymous-01.png` — derselbe Home-Screen in **Light Mode** (`themeMode=0`, Enum-Ordinal; Details in `docs/baseline/README.md`)
 
 Voraussetzungen, die gelöst werden mussten (dokumentiert in `MIGRATION.md`):
 Java 25 via Gradle-Auto-Download (Temurin 25.0.5.1+2), Initialisierung des
@@ -21,7 +22,7 @@ isolierte XDG-Profile, `spectacle -b -n -a` für Active-Window-Captures unter KD
 |---|---|---|
 | Jede Route/jeder Screen | 2 Screens (Onboarding, Home) | weitere Screens erfassen; Navigation Requires Eingabe-Automation (xdotool/ydotool fehlen, Wayland) — ggf. Installation nach Rückfrage |
 | 1280×800 und 1920×1080 | Capture 1331×965 (Compositor-vergeben) | Fenstergröße unter Wayland nicht client-seitig setzbar; ggf. XWayland-Fallback (`NUCLEUS_TAO_LINUX_RENDERER=x11` laut App-Log) + wmctrl prüfen |
-| Light und Dark Mode | nur Dark | Light-Mode-Capture nachholen (Systemtheme oder App-Setting) |
+| Light und Dark Mode | Dark + Light erfasst; Pure Black fehlt | Pure-Black-Capture nachholen (`themeMode=3`) |
 | Feste Locale | en_US.UTF-8 gesetzt | erledigt |
 | Reproduzierbare Testdaten | Frischprofil + anonymer Live-Content | Speed-dial-Artwork ist live/dynamisch → maskieren; ggf. geseedete Profile mit Fixture-Daten |
 | Masken für dynamische Bereiche | dokumentiert in `docs/baseline/README.md` | Masken-Dateien bei ersten echten Diffs anlegen |

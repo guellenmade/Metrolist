@@ -24,6 +24,9 @@ Erfasst am 2026-12-30 (Session-Zeitzone CET) am Original-Commit
 |---|---|---|
 | `onboarding-welcome-dark-01.png` | Onboarding „Welcome to Metrolist" (Frischprofil) | Statischer Screen, gut als Referenz geeignet |
 | `home-dark-anonymous-01.png` | **Home-Hauptbildschirm** nach Onboarding-Übersprung | Zeigt die Desktop-Navigation (Home/Library/History/Statistics/Together mit Icons), Top-Bar (Zurück/Vor/Refresh, Suche „Ctrl+K"), Chip-Reihe und „Speed dial"-Raster |
+| `home-light-anonymous-01.png` | **Home-Hauptbildschirm in Light Mode** | Gleicher Screen wie der Dark-Capture, helles Theme; Theme ueber `themeMode=0` geseedet (siehe Hinweis unten) |
+
+**Theme-Seeding (wichtig):** Enums werden im Original als **Ordinal-Int** gespeichert (`SettingEnums.kt`): `ThemeMode { LIGHT=0, DARK=1, AUTO=2, PURE_BLACK=3 }`. Der Light-Capture wurde mit `themeMode=0` in der isolierten `settings.properties` erzeugt; ein String-Seed wie `themeMode=LIGHT` ist ungueltig (Parse-Fehler, Fallback auf Default) und wird von der App beim Shutdown zum Ordinal normalisiert. Captures koennen danebengehen, wenn das App-Fenster nicht den Fokus hat (dann zeigt das Bild ein anderes Fenster) - solche Captures verwerfen und nicht committen.
 
 Onboarding-Übersprung für `home-dark-anonymous-01.png`: in das isolierte
 `settings.properties` wurde bei **gestoppter** App
@@ -39,7 +42,7 @@ In-Memory-Stand.
   (Live-Inhalte von YouTube, anonyme Session), Chip-Reihe und Sektionen
   können je nach Abruf variieren → für Vergleiche maskieren.
 - Fenstergröße entspricht nicht den geforderten 1280×800/1920×1080.
-- Nur Dark Mode erfasst; Light Mode und Pure Black fehlen.
+- Light Mode ist seit 2026-12-30 erfasst (`home-light-anonymous-01.png`); Pure Black fehlt noch.
 - Weitere Screens (Library, History, Statistics, Search, Player, Queue,
   Lyrics, Settings) sind noch nicht erfasst — Navigation dorthin erfordert
   Eingabe-Automation (xdotool/ydotool nicht installiert, Wayland).
