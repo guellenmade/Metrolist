@@ -452,3 +452,47 @@ mod tests {
         cleanup(&paths);
     }
 }
+
+impl SettingsStore {
+    /// Applies a batch using the ported secret-key registry
+    /// ([`crate::keys::secret_settings_keys`]) for secret routing — the
+    /// convenience wrapper matching the original's built-in key knowledge.
+    pub fn apply_batch_with_registry(
+        &mut self,
+        entries: &[SettingEntry],
+        removed_keys: &std::collections::HashSet<String>,
+    ) -> AppliedBatch {
+        self.apply_batch(entries, removed_keys, crate::keys::secret_settings_keys())
+    }
+}
+
+#[cfg(test)]
+mod registry_tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn registry_routes_known_secret_keys_automatically() {
+        let mut store = SettingsStore::new(HashSet::new());
+        let entries = vec![
+            SettingEntry {
+                key: "themeMode".to_string(),
+                value: "DARK".to_string(),
+            },
+            SettingEntry {
+                key: "lastFmSession".to_string(),
+                value: "session-secret".to_string(),
+            },
+            SettingEntry {
+                key: "spotifySession".to_string(),
+                value: "spotify-secret".to_string(),
+            },
+        ];
+        let result = store.apply_batch_with_registry(&entries, &HashSet::new());
+        assert_eq!(result.applied, 1);
+        assert_eq!(result.secret_entries.len(), 2);
+        assert_eq!(store.get_string("themeMode"), Some("DARK"));
+        assert_eq!(store.get_string("lastFmSession"), None);
+        assert_eq!(store.get_string("spotifySession"), None);
+    }
+}
