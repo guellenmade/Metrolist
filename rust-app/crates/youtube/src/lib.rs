@@ -12,9 +12,14 @@
 //! * [`client`]: HTTP transport port, request/response types with the
 //!   original's bounded-response limits, Innertube constants and the
 //!   `InnerTubeClient` request builder/executor with a mock transport.
+//! * [`parse`]: playlist-header parser verified against the original's
+//!   fixtures.
+//! * [`parse_album`]: album-header and availability parsers verified
+//!   against the original's fixtures.
 
 pub mod client;
 pub mod parse;
+pub mod parse_album;
 
 pub use client::{
     HttpRequest, HttpResponse, HttpTransport, InnerTubeClient, TransportError,
@@ -22,3 +27,4 @@ pub use client::{
     PLAYER_NEXT_RESPONSE_LIMIT, SMALL_RESPONSE_LIMIT,
 };
 pub use parse::{parse_playlist_header, ParseError, PlaylistHeader};
+pub use parse_album::{parse_album_header, parse_availability, AlbumHeader, AvailabilityInfo};

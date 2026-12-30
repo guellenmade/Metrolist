@@ -274,6 +274,23 @@ Gesamtstand danach: **190 Tests**, fmt/clippy grün.
 Dokumentiert nicht portiert: `musicDetailHeaderRenderer`-Legacy-Header, Microformat-Titel-Fallback,
 Collaborator-Panel-Label, Legacy-Subtitle-Fallback. Gesamtstand: **199 Tests**, fmt/clippy grün.
 
+### 3.22 Queue-Kern und Album-/Availability-Parser (2026-12-30)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `playback/src/queue.rs` (Subagent impl-queue, im Workspace verifiziert) | `MusicQueue`-Port aus `MusicQueue.kt`/`QueueEnqueue.kt`/`QueueSource.kt`/`SpreadShuffle.kt`: `QueueEntry { key, song_id, title }` (Reduktion von `MusicQueueEntry(key, song)`, da das volle Song-Modell noch nicht portiert ist), `QueueSnapshot`, `MusicQueue` mit `new/len/is_empty/current/current_index/current_key/add_last/add_next(prevent_duplicates)/remove/move/clear/skip_to/peek_next/skip_next/skip_previous/advance_naturally/shuffle(seed)/unshuffle/set_repeat_mode/snapshot/restore`; eigener SplitMix64-PRNG; SpreadShuffle-Port (GAP_JITTER=0.4, SWAP_DISTANCE=16); nutzt `metrolist_core::RepeatMode` | 27 (27 in playback) |
+| `youtube/src/parse_album.rs` (Subagent impl-ytparse2, im Workspace verifiziert) | `parse_album_header` -> `AlbumHeader { title, artist, year }` aus `greyed-album.json` ("4 Your Eyez Only"/"J. Cole"/"2016", Werte gegen `GreyedAlbumTest.kt` verifiziert) und `parse_availability` -> `AvailabilityInfo { is_available, unavailable_reason }` aus `unavailable-playlist.json` (false/"Interpol - Obstacle 1 (Extended Version)") und `unavailable-playlist-continuation.json` (gegen `UnavailablePlaylistTest.kt`); wiederverwendet `ParseError` aus `crate::parse` | 14 (31 in youtube) |
+
+Dokumentierte Abweichungen (jeweils im Moduldoc): Queue — RepeatMode `One` wirkt nur in
+`advance_naturally`, manueller Skip wrappt nur bei `All`; `shuffle` re-shuffelt statt zu
+togglen; `remove` folgt `removeAt`-Semantik; Snapshot ohne repeat_mode; Queue-Source-
+Partitionierungen (Empfehlungen/promoted suggestions) und Unavailable-Filter sind nicht
+modelliert. Parser — fehlender Titel wird als Err statt "" gemeldet; nur der erste Artist;
+Header-Suche descendiert ins ganze Dokument; Continuation-Fixtures sind konstruktionsbedingt
+`is_available=false`.
+
+Gesamtstand: **241 Tests**, fmt/clippy grün.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,
