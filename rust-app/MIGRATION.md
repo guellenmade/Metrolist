@@ -291,6 +291,24 @@ Header-Suche descendiert ins ganze Dokument; Continuation-Fixtures sind konstruk
 
 Gesamtstand: **241 Tests**, fmt/clippy grün.
 
+### 3.23 Artist-Audience-Parser mit 27 Locale-Fixtures (2026-12-30)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `youtube/src/parse_artist.rs` (Subagent impl-ytaudience, im Workspace verifiziert) | Port von `YouTubeArtistParser.kt` (parseSubscriberCount/parseMonthlyListenerCount) und `FormatUtils.kt` (parseAudienceCount/monthlyListenersCount/monthlyAudienceText mit `AudienceCount`): locale-aware Kompaktzahlen ("59.3M", "59,3 Mio.", "5.93 क॰", "5930万"/"2.4億", arabisch "٢٫٤"), Subscriber-Anzeige mit LongOnly-Fallback, `parse_artist_audience` als neue Response-Ebenen-API mit `ParseError` aus `crate::parse`. Verifiziert gegen alle 27 Locale-Fixtures aus `shared/src/jvmSharedTest/resources/youtube/artist-counts/` mit den exakten Erwartungswerten aus `ArtistAudienceFixturesTest.kt` (1:1-Tabellenport inkl. LongOnly-Variante und Label-Checks) | 46 (77 in youtube) |
+
+Dokumentierte Abweichungen (im Moduldoc): keine regex-Crate, daher drei Kotlin-Regexes von
+Hand portiert; `\p{Nd}`/`\p{Zs}`/`\p{Cf}` als exakte Tabellen (Unicode 16, dasselbe JDK wie
+das Original), `\p{L}`/`\p{M}`/`Char.isLetter` approximiert durch `char::is_alphabetic`
+(Divergenz vermessen: im Fixture-Material keine lookahead-entscheidende Position betroffen);
+`IGNORE_CASE` = nur ASCII-Folding (JVM-Semantik, gegen kotlin-stdlib 2.5.0 verifiziert);
+Kotlin-Whitespace exakt portiert; Nullability als `Option`; Header-Suche descendiert ins
+gesamte Dokument. Verifikationsmethodik des Subagenten: Java-Replica der Kotlin-Regexes
+(JDK 25) als Ground Truth fuer alle Erwartungswerte plus codepoint-genaue Rueckverifikation
+der Literale gegen die Kotlin-Quellen; der Kotlin-Test selbst wurde nicht ausgefuehrt.
+
+Gesamtstand: **287 Tests**, fmt/clippy grün.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,

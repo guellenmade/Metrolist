@@ -16,10 +16,14 @@
 //!   fixtures.
 //! * [`parse_album`]: album-header and availability parsers verified
 //!   against the original's fixtures.
+//! * [`parse_artist`]: artist-audience parsers (subscriber/monthly-listener
+//!   counts, locale-aware compact numbers) verified against the original's
+//!   27 locale fixtures.
 
 pub mod client;
 pub mod parse;
 pub mod parse_album;
+pub mod parse_artist;
 
 pub use client::{
     HttpRequest, HttpResponse, HttpTransport, InnerTubeClient, TransportError,
@@ -28,3 +32,7 @@ pub use client::{
 };
 pub use parse::{parse_playlist_header, ParseError, PlaylistHeader};
 pub use parse_album::{parse_album_header, parse_availability, AlbumHeader, AvailabilityInfo};
+pub use parse_artist::{
+    monthly_audience_text, monthly_listeners_count, parse_artist_audience, parse_audience_count,
+    parse_monthly_listener_count, parse_subscriber_count, ArtistAudience, AudienceCount,
+};
