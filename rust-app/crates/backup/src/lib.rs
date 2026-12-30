@@ -25,6 +25,7 @@
 
 pub mod archive;
 pub mod export;
+pub mod legacy_convert;
 pub mod legacy_prefs;
 pub mod manifest;
 pub mod portable;
@@ -33,6 +34,10 @@ pub mod writer;
 
 pub use archive::{read_backup_archive, ArchiveError, BackupArchive};
 pub use export::{export_portable_settings, TypeResolver};
+pub use legacy_convert::{
+    apply_legacy_data_migrations, copy_legacy_tables, legacy_data_migrations,
+    require_supported_backup_database_tables, LegacyConvertError,
+};
 pub use legacy_prefs::{decode_legacy_preferences, LegacyPrefsError, LegacyValue};
 pub use portable::apply_portable_settings;
 pub use validate::{

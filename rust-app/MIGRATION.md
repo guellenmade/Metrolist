@@ -233,6 +233,21 @@ Entscheidung offen) und Endpunkt-Parser folgen.
 
 Gesamtstand danach: **159 Tests**, fmt/clippy grün (1 Doc-Lint im Subagenten-File behoben).
 
+### 3.18 Legacy-Konvertierung <36 und Light-Baseline (2026-12-30)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `backup/src/legacy_convert.rs` (Subagent impl-legacy, im Workspace verifiziert) | Port von `copyLegacyBackupTables`/`legacyBackupDataMigrations`: dynamische Spalten-Intersection, Bool-CASE-Konvertierung (<59), speed_dial←speed_dial_item mit berechnetem Index, cached_audio-'CACHE'-Kind, Required-Columns-Check, v1-importVersionOne (5 Statements), `legacy_data_migrations(version)` (6 Statements <45, 3 fuer 45, 2 fuer 46–50, leer ab 51), `require_supported_backup_database_tables` | 15 inkl. **android-v1.sql-Fixture** |
+| Baseline | `home-light-anonymous-01.png` (Light Mode, themeMode=0-Ordinal-Seed) + Doku zu Ordinal-Seeding und Fokus-Problem der Captures | — |
+
+Dokumentierte Abweichungen des Subagenten: zwei Connections statt ATTACH (zeilenweise
+Übertragung), eigener `LegacyConvertError`, Ziel-Tabelle wird vor der Quell-Prüfung
+geleert (Original-Verhalten per Test gepinnt). Nicht portiert (Caller-To-do im Moduldoc):
+Transaktions-Wrapper, PROTECT_LEGACY_LYRICS_SQL, recoverLegacyUserLyrics,
+removeLegacyOrphans, invalidateSongPlayTimeRepair.
+
+Gesamtstand danach: **174 Tests**, fmt/clippy grün.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,
