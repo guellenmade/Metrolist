@@ -8,6 +8,9 @@ Stand: Session 2026-12-29. Pflicht laut Auftrag: Jede native Bibliothek/FFI und 
 |---|---|---|---|---|---|---|
 | `slint` | 1.19.1 | UI-Toolkit (Runtime, winit-Backend, Software-Renderer) | `GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0` — wir nutzen die **GPL-3.0-only**-Option | Linux x86_64/ARM64, Windows x86_64/ARM64, macOS | **Ja** (GPL-3.0-only-Option) | Aktiv gepflegt (Releases 2026) |
 | `slint-build` | 1.19.1 | Compile-Zeit: `.slint`→Rust-Codegenerierung | wie `slint` | alle | **Ja** | Aktiv gepflegt |
+| `rusqlite` | 0.44 (Feature `bundled`) | SQLite-Zugriff für DB-Crate (Versions-Gate, spätere Migrationen); gebündeltes SQLite, kein System-SQLite nötig | MIT | alle vier | **Ja** | Aktiv gepflegt |
+| `serde` | 1.x (derive) | Serialisierung der Backup-/Settings-Modelle | MIT OR Apache-2.0 | alle vier | **Ja** | Aktiv gepflegt |
+| `serde_json` | 1.0.157 | JSON-Parsing von `backup.json`/`settings.json` | MIT OR Apache-2.0 | alle vier | **Ja** | Aktiv gepflegt |
 
 Features von `slint`: `std`, `backend-winit`, `renderer-software` (tiny-skia, pure Rust — keine GPU/System-GL-Abhängigkeit, CI-freundlich), `compat-1-18` (von Slint 1.19 zwingend verlangt).
 
@@ -21,9 +24,9 @@ Jede Aufnahme erfolgt erst nach Prüfung von Zweck, Pflegezustand, Zielplattform
 
 | Bedürfnis (Beleg) | Kandidaten | Lizenz (typisch) | Plattformen | Anmerkung |
 |---|---|---|---|---|
-| SQLite mit Migrationen (`data.md`) | `rusqlite` (bundled) | MIT | alle vier | Room-Schemas 36–73 nachbauen |
+| SQLite mit Migrationen (`data.md`) | `rusqlite` (bundled) **— inzwischen eingebunden, siehe Abschnitt 1** | MIT | alle vier | Room-Schemas 36–73 nachbauen |
 | HTTP/WS-Client (`youtube.md`, `social.md`) | `reqwest` + `tokio-tungstenite` | MIT/Apache-2.0 | alle vier | Ktor/OkHttp-Ersatz |
-| JSON (`tests.md`) | `serde`/`serde_json` | MIT/Apache-2.0 | alle vier | kotlinx-serialization-Ersatz |
+| JSON (`tests.md`) | `serde`/`serde_json` **— inzwischen eingebunden, siehe Abschnitt 1** | MIT/Apache-2.0 | alle vier | kotlinx-serialization-Ersatz |
 | Async-Runtime | `tokio` | MIT | alle vier | Coroutines-Ersatz |
 | Secret Store Linux (`data.md`) | `secret-service` (D-Bus, zbus) | MIT | Linux | libsecret-Kompatibilität (Attribute!) prüfen |
 | Secret Store Windows (`data.md`) | `windows`-Crate (DPAPI `CryptProtectData`) | MIT | Windows | Entropy `MetrolistDesktopSecretsV1` exakt |

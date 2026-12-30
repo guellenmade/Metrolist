@@ -29,12 +29,12 @@ Status-Legende: ✅ implementiert + verifiziert · 🟡 Skelett/teilweise · ❌
 |---|---|---|
 | Datenbank: 27 Entities, 3 Views, DAOs, `DATABASE_VERSION=73` | ❌ | Room-Schemas `shared/schemas/36–73.json` als Migrationsvorlage |
 | Migrationen 36→73 (37 Stück, SQL + Kotlin-Logik, Recovery-Tabellen) | ❌ | 15 Desktop-Migrationstests + `HistoricalDatabaseFixture` als Spezifikation |
-| Downgrade-Schutz, Backup-Restore ab Version 1 oder 36..73 | ❌ | `data.md` |
+| Downgrade-Schutz, Backup-Restore ab Version 1 oder 36..73 | 🟡 | **Teil implementiert + getestet**: Versions-Gate (`check_database_version`, `require_supported_backup_database_version`), `PRAGMA user_version` + Room-Identity-Hash lesen (`crates/db/src/version.rs`, 7 Tests mit In-Memory-DBs). Offen: eigentliche Migrationen 36→73 |
 | Settings: ~250 Keys, ~465 Delegates, Typ-Registry, Ordinal-Enums | ❌ | `PreferenceKeys.kt`-Inventar in `data.md` |
 | Settings-Persistenz: `settings.properties` (Properties-Semantik), Blobs, atomare Writes, XDG-/Windows-Pfade, Portable Mode | 🟡 | **Teil implementiert + getestet**: XDG-/Portable-Pfadauflösung (`crates/settings/src/paths.rs`, 6 Tests) und `java.util.Properties`-kompatibles Load/Store (`crates/settings/src/properties.rs`, 9 Tests inkl. Fixture-Roundtrip). Offen: typisierte Key-Registry (~250 Keys), Blobs, atomare Writes, Secret Stores |
 | Secret Stores: Windows DPAPI, Linux libsecret, (macOS MLSK1) | ❌ | Formate/Attribute exakt dokumentiert; Bestandsdateien müssen lesbar bleiben |
 | Legacy-Settings-Migrationen (Aliase, DataStore, `preferences_pb`) | ❌ | `LegacySettingsMigrationTest` als Spezifikation |
-| Backup: ZIP v2 (Manifest/Settings/DB), Limits, Validierung (integrity_check, Identity-Hash, Trigger-Whitelist) | ❌ | `BackupFormatTest`/`BackupDatabaseValidationTest` als Spezifikation |
+| Backup: ZIP v2 (Manifest/Settings/DB), Limits, Validierung (integrity_check, Identity-Hash, Trigger-Whitelist) | 🟡 | **Teil implementiert + getestet**: `BackupManifest`/`PortableSettings`-Modelle inkl. Validierung (Formatversionen, Plattform-Enum, Setting-Typen, DB-Versions-Gate) und `BackupArchiveLimits`-Konstanten (`crates/backup/src/manifest.rs`, 11 Tests). Offen: ZIP-Container-Lesen mit Limits, DB-Validierung (integrity_check etc.), Schreiben von Backups |
 | Backup-Restore-Manager Desktop (Staging, Credential-Rollback, Auto-Backup max 10 ZIPs) | ❌ | `desktop.md` |
 | Fremdimporte: InnerTune/ViMusic/Kreate/SimpMusic/Prism/BitChord | ❌ | inkl. XXE-Härtung (`data.md`) |
 | Playlist-Import: Universal-Parser (JSON/M3U/CSV/Text/YT-URLs), Provider-URL-Importer (Spotify/Apple/Deezer/Tidal/Amazon), Auth-Library-Importer | ❌ | `data.md`; Spotify-hartcodierte Client-ID rechtlich prüfen |
