@@ -203,6 +203,14 @@ Konvertierung nicht portiert).
 
 Gesamtstand danach: **135 Tests**, fmt/clippy grün (2 `needless_borrow`-Lints behoben).
 
+### 3.15 Settings-Export und Roundtrip (2026-12-30)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `backup/src/export.rs` | `export_portable_settings`: exportiert die oeffentlichen Store-Eintraege als `PortableSettings` (v1) mit Type-Resolver-Callback (unbekannte Keys → STRING, verlustfrei da alles Strings sind) und Secret-Ausschluss; dokumentierte Abweichung: Original exportiert credential Keys teils mit | 2 inkl. **Export→JSON→Parse→Apply-Roundtrip** (alle Werte und Typen bleiben erhalten) |
+
+Damit ist der Settings-Backup-Kreis geschlossen: Store → Export → ZIP schreiben → ZIP lesen → Validieren → Anwenden. Gesamtstand: **137 Tests**, fmt/clippy grün.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,

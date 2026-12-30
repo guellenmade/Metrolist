@@ -24,6 +24,7 @@
 //!   (version gate, integrity/foreign-key checks, trigger whitelist).
 
 pub mod archive;
+pub mod export;
 pub mod legacy_prefs;
 pub mod manifest;
 pub mod portable;
@@ -31,6 +32,7 @@ pub mod validate;
 pub mod writer;
 
 pub use archive::{read_backup_archive, ArchiveError, BackupArchive};
+pub use export::{export_portable_settings, TypeResolver};
 pub use legacy_prefs::{decode_legacy_preferences, LegacyPrefsError, LegacyValue};
 pub use portable::apply_portable_settings;
 pub use validate::{
