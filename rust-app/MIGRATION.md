@@ -63,7 +63,31 @@ Nicht ausgeführt/nicht möglich in dieser Session: Builds auf Linux ARM64, Wind
 
 Fix in Commit `117f111a7`: apt-Schritt `pkg-config libfontconfig-dev` für Linux-Jobs in `rust-ci.yml` ergänzt; `fontconfig` als native Systemabhängigkeit in `DEPENDENCIES.md` dokumentiert.
 
-### 3.5 CI-Lauf nach Fix (Run `52595823049`, Commit `117f111a7`) — alle Jobs grün
+### 3.5 Original-App gebaut, gestartet und erste Baseline-Screenshots erfasst (2026-12-30)
+
+Nach der Nutzer-Entscheidung „Gradle-Auto-Download" für Java 25:
+
+| Schritt | Befehl | Ergebnis |
+|---|---|---|
+| Gradle-Wrapper | `JAVA_HOME=~/.local/share/jdk-21 ./gradlew --version` | Gradle 9.9.4 geladen, Daemon-Toolchain Java 25 registriert |
+| Projekt-Konfiguration | `./gradlew help` | BUILD SUCCESSFUL (3m49s); **Temurin 25.0.5.1+2 automatisch nach `~/.gradle/jdks` geladen** |
+| Erster Build-Versuch | `./gradlew :desktopApp:assemble` | FAIL: `UNRESOLVED_IMPORT 'music'` in `MessageCodec.kt` — **`metroproto`-Submodule war nicht initialisiert** |
+| Submodule | `git submodule update --init metroproto` | `listentogether.proto` ausgecheckt (Commit c65557e) |
+| Build | `./gradlew :desktopApp:assemble` (inkrementell über mehrere 280-s-Aufrufe) | **BUILD SUCCESSFUL** (`:shared:compileKotlinDesktop`, `:desktopApp:jvmJar` u.a.) |
+| Start | `./gradlew :desktopApp:run` mit isolierten XDG-Profilen (`/tmp/metro-baseline/...`), `LANG=en_US.UTF-8` | App läuft nativ unter Wayland, **anonyme Session**, `Home browse status=200` |
+| Screenshots | `spectacle -b -n -a` | **2 Baselines gespeichert** unter `rust-app/docs/baseline/` (Onboarding + Home mit Navigation); Details und Einschränkungen in `docs/baseline/README.md` und `VISUAL_DIFFS.md` |
+
+Erkenntnis für reproduzierbare Captures: Das Onboarding wird über
+`desktopOnboardingComplete=true` in der isolierten `settings.properties`
+übersprungen — der Eintrag muss bei **gestoppter** App erfolgen, da die App
+die Datei beim Shutdown aus ihrem In-Memory-Stand überschreibt.
+Vollbild-Captures wurden verworfen (fremde Fensterinhalte anderer Sitzungen).
+
+Offen geblieben: exakte Auflösungen 1280×800/1920×1080 (Wayland vergibt
+Fenstergröße), Light Mode, weitere Screens (Eingabe-Automation fehlt),
+Rust-seitige Vergleichsaufnahmen.
+
+### 3.6 CI-Lauf nach Fix (Run `52595823049`, Commit `117f111a7`) — alle Jobs grün
 
 | Job | Ergebnis |
 |---|---|
@@ -75,13 +99,21 @@ Fix in Commit `117f111a7`: apt-Schritt `pkg-config libfontconfig-dev` für Linux
 
 Damit sind **alle vier Zielsysteme (Linux x86_64, Linux ARM64, Windows x86_64, Windows ARM64) für den Workspace-Stand tatsächlich gebaut und getestet** — allerdings nur für das Skelett, nicht für eine funktionsfähige App. Die GitHub-gehosteten ARM-Runner (ubuntu-24.04-arm, windows-11-arm) waren auf dem öffentlichen Fork verfügbar.
 
-## 4. Baseline-Screenshots des Originals — Blocker (Stop-Condition)
+## 4. Baseline-Screenshots des Originals — Status
 
-Schritt 5 des Auftrags (Original mit `./gradlew :desktopApp:run` starten, Baseline-Screenshots bei 1280×800/1920×1080, Light/Dark) **konnte nicht ausgeführt werden**. Gründe (Details in `VISUAL_DIFFS.md`):
+Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,
+`VISUAL_DIFFS.md` und `docs/baseline/README.md`): Der Original-Build lief nach
+Bereitstellung von Java 25 via Gradle-Auto-Download und Initialisierung des
+`metroproto`-Submodules erfolgreich durch; die App startet anonym unter
+Wayland; zwei Baseline-Screenshots (Onboarding, Home mit Navigation) sind
+unter `rust-app/docs/baseline/` abgelegt.
 
-1. Original-Build verlangt **Java 25 ≥ 25.0.5.1**; lokal ist nur **JDK 21** installiert. Eine JDK-25-Installation wäre eine Systeminstallation außerhalb des Workspace → laut Stop-Conditions vorherige Rückfrage nötig.
-2. Erst-Build eines KMP/Compose-Desktop-Projekts dieser Größe (Dependency-Downloads im GB-Bereich, Build weit über 300 s) ist mit der Werkzeug-Laufzeitbegrenzung (300 s pro Aufruf, keine überlebenden Hintergrundprozesse) in dieser Session nicht abschließbar; ein laufender App-Prozess für Screenshots überlebt kein Aufruf-Ende.
-3. Damit existieren **keine Baseline-Screenshots** und folglich **keine visuellen Vergleiche** — entsprechend wird keine visuelle Parität behauptet.
+Nicht erreicht: exakte Auflösungen 1280×800/1920×1080 (Wayland vergibt die
+Fenstergröße, keine Fenster-Automation installiert), Light Mode, alle übrigen
+Screens (Eingabe-Automation fehlt), Maskendateien, Rust-seitige
+Vergleichsaufnahmen (Rust-UI nicht implementiert). Die ursprünglichen
+Blocker (Java 25 fehlte, Submodule fehlte) sind behoben und oben
+dokumentiert.
 
 ## 5. Annahmen (getroffen, nicht verifiziert)
 
@@ -93,14 +125,19 @@ Schritt 5 des Auftrags (Original mit `./gradlew :desktopApp:run` starten, Baseli
 
 ## 6. Offene Punkte / Klärungsbedarf (priorisiert)
 
-1. **PoToken/WebView-Konflikt** (`ARCHITECTURE.md` §5.2): Original minted PoTokens in versteckter WebView; Auftrag verbietet WebView. Entscheidung nötig: tokenlose Fallbacks (Qualitätsverlust) vs. Constraint-Anpassung vs. native BotGuard-Reimplementierung (ToS-Risiko).
-2. **Java 25 für Original-Builds**: Soll JDK 25 (z. B. Temurin 25.0.5.1+2) installiert werden (Systemeingriff → Rückfrage), um Baseline-Screenshots und Original-Verifikation zu enable?
-3. **FFmpeg-Engine-Wahl** für Rust-Playback (Lizenzmodus LGPL/GPL beachten).
-4. **Automix/beatweave** (externe ONNX-Bibliothek) — Übernehmen/Ersetzen/Weglassen?
-5. **Umfang Lyrics-Provider** (12) und **KI-Übersetzung** (~15 Provider) — volle Parität oder reduzierter Scope?
-6. **Vollständiges Lizenz-Audit** des transitiven Rust-Abhängigkeitsbaums (z. B. `cargo deny`) — noch nicht eingerichtet.
-7. **CI-Ergebnisse** der vier Zielplattformen nach ersten Push abwarten und in dieses Dokument nachtragen.
-8. Implementierungsreihenfolge vorschlagen: Settings/DB/Backup-Migrationen (fixture-getrieben, höchster Datenverlust-Schutz) → InnerTube-Client (anonym) → Playback-Basis → Theme-Port → Screens.
+Erledigt seit dem ersten Stand: PoToken/WebView-Entscheidung (Nutzer-Freigabe
+für Hilfs-WebView nur für Login/PoToken, dokumentiert in `ARCHITECTURE.md`
+§5.2), Java 25 via Gradle-Auto-Download (Abschnitt 3.5), CI-Ergebnisse aller
+vier Zielsysteme (Abschnitt 3.6), erste Baseline-Screenshots (Abschnitt 3.5).
+
+Offen:
+
+1. **FFmpeg-Engine-Wahl** für Rust-Playback (Lizenzmodus LGPL/GPL beachten).
+2. **Automix/beatweave** (externe ONNX-Bibliothek) — Übernehmen/Ersetzen/Weglassen?
+3. **Umfang Lyrics-Provider** (12) und **KI-Übersetzung** (~15 Provider) — volle Parität oder reduzierter Scope?
+4. **Vollständiges Lizenz-Audit** des transitiven Rust-Abhängigkeitsbaums (z. B. `cargo deny`) — noch nicht eingerichtet.
+5. **Baseline-Lücken** (Abschnitt 4): exakte Auflösungen, Light Mode, weitere Screens (Eingabe-Automation fehlt — Installation von xdotool/ydotool wäre ein Systemeingriff und braucht Freigabe).
+6. **Implementierungsfortsetzung** gemäß Reihenfolge in Abschnitt 7: Settings-Key-Registry (~250 Keys) → DB-Migrationen 36→73 aus `shared/schemas/*.json` → Backup-Schreiben/DB-Validierung → InnerTube-Client (anonym) → Playback-Basis → Theme-Port → Screens.
 
 ## 7. Fortsetzbarkeit
 
