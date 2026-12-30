@@ -35,8 +35,8 @@ pub use migrate::{apply_migrations, apply_migrations_with, MigrateError, Migrati
 pub use migration_logic::apply_kotlin_logic;
 pub use migrations_data::{migration, migrations_from, MigrationStep, MIGRATIONS};
 pub use schema::{
-    available_versions, load_schema, parse_schema, EntitySchema, FieldSchema, RoomSchema,
-    SchemaError, ViewSchema,
+    available_versions, identity_hash_matches, load_schema, parse_schema, EntitySchema,
+    FieldSchema, RoomSchema, SchemaError, ViewSchema,
 };
 pub use triggers::{
     check_trigger_whitelist, history_exclusion_triggers, TriggerViolation, TriggerViolationReason,

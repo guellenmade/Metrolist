@@ -364,3 +364,92 @@ mod tests {
         fs::remove_dir_all(&dir).expect("remove temp dir");
     }
 }
+
+/// Compares the Room identity hash stored in a database
+/// (`room_master_table.identity_hash`) with the expected hash of a schema
+/// export. This is the check the original performs when validating backup
+/// databases (`readBackupDatabaseInfo` + comparison against the known
+/// hash for the database's version).
+///
+/// Returns `Ok(None)` when the database has no `room_master_table` (the
+/// hash cannot be verified), `Ok(Some(true/false))` otherwise.
+pub fn identity_hash_matches(
+    conn: &rusqlite::Connection,
+    schema: &RoomSchema,
+) -> rusqlite::Result<Option<bool>> {
+    let table_exists: bool = conn.query_row(
+        "SELECT COUNT(*) > 0 FROM sqlite_master WHERE type = 'table' AND name = 'room_master_table'",
+        [],
+        |row| row.get(0),
+    )?;
+    if !table_exists {
+        return Ok(None);
+    }
+    let actual: Option<String> = conn.query_row(
+        "SELECT identity_hash FROM room_master_table LIMIT 1",
+        [],
+        |row| row.get(0),
+    )?;
+    Ok(Some(
+        actual.as_deref() == Some(schema.identity_hash.as_str()),
+    ))
+}
+
+#[cfg(test)]
+mod identity_hash_tests {
+    use super::*;
+    use std::path::Path;
+
+    fn schemas_dir() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../shared/schemas/com.metrolist.shared.db.MusicDatabase")
+    }
+
+    fn db_with_hash(hash: &str) -> rusqlite::Connection {
+        let conn = rusqlite::Connection::open_in_memory().expect("db");
+        conn.execute_batch(&format!(
+            "CREATE TABLE room_master_table (identity_hash TEXT NOT NULL);
+             INSERT INTO room_master_table (identity_hash) VALUES ('{hash}');"
+        ))
+        .expect("schema");
+        conn
+    }
+
+    #[test]
+    fn matching_hash_verifies() {
+        let schema = load_schema(&schemas_dir(), 73).expect("load 73.json");
+        let conn = db_with_hash(&schema.identity_hash);
+        assert_eq!(
+            identity_hash_matches(&conn, &schema).expect("check"),
+            Some(true)
+        );
+    }
+
+    #[test]
+    fn wrong_hash_is_detected() {
+        let schema = load_schema(&schemas_dir(), 73).expect("load 73.json");
+        let conn = db_with_hash("definitely-not-the-right-hash");
+        assert_eq!(
+            identity_hash_matches(&conn, &schema).expect("check"),
+            Some(false)
+        );
+    }
+
+    #[test]
+    fn missing_room_master_table_is_unverifiable() {
+        let schema = load_schema(&schemas_dir(), 73).expect("load 73.json");
+        let conn = rusqlite::Connection::open_in_memory().expect("db");
+        assert_eq!(identity_hash_matches(&conn, &schema).expect("check"), None);
+    }
+
+    #[test]
+    fn every_schema_version_has_a_nonempty_identity_hash() {
+        for version in available_versions(&schemas_dir()).expect("versions") {
+            let schema = load_schema(&schemas_dir(), version).expect("load");
+            assert!(
+                !schema.identity_hash.is_empty(),
+                "version {version} has empty identity hash"
+            );
+        }
+    }
+}

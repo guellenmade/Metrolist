@@ -248,6 +248,14 @@ removeLegacyOrphans, invalidateSongPlayTimeRepair.
 
 Gesamtstand danach: **174 Tests**, fmt/clippy grün.
 
+### 3.19 Identity-Hash-Pruefung (2026-12-30)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `db/src/schema.rs` (Erweiterung) | `identity_hash_matches(conn, schema)`: vergleicht `room_master_table.identity_hash` einer DB mit dem `identityHash` des Schema-Exports (der Check, den das Original bei Backup-Validierung macht); `Ok(None)` ohne room_master_table | 4 (alle 38 Schema-Versionen haben nicht-leere Hashes) |
+
+Gesamtstand: **180 Tests**, fmt/clippy grün. Backup-Integrationsseite (Report-Feld) als Caller-Entscheidung offen dokumentiert.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,
