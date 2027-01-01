@@ -25,14 +25,27 @@
 //!   playlist to interleaved `f32` PCM via `ffmpeg-next` 9.1 (dynamically
 //!   linked against the system FFmpeg), verified against the original's
 //!   media fixtures and the ffmpeg CLI reference.
+//! * [`audio_out`]: cpal-based audio output — device enumeration, pure
+//!   config negotiation (`choose_output_config`) and `play_buffer` with a
+//!   `PlaybackHandle`; live playback is an opt-in `#[ignore]` test.
+//! * [`player`]: the pure DSP chain (`process_buffer`/`process_file`):
+//!   decoded PCM through the parametric equalizer and the crossfade output
+//!   gain, fully testable without audio hardware.
 
+pub mod audio_out;
 pub mod crossfade;
 pub mod decoder;
 pub mod equalizer;
+pub mod player;
 pub mod queue;
 pub mod sleep_timer;
 
+pub use audio_out::{
+    choose_output_config, list_output_devices, play_buffer, AudioOutError, ChosenConfig,
+    ConfigRange, OutputDeviceInfo, PlaybackHandle, SampleFormatInfo,
+};
 pub use decoder::{decode_audio_file, DecodeError, DecodedAudio};
+pub use player::{process_buffer, process_file, PlaybackGains, PlayerError};
 
 pub use crossfade::{
     playback_crossfade_duration_ms, playback_crossfade_gains, playback_crossfade_progress,

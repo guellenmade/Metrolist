@@ -365,6 +365,17 @@ Dokumentierte Abweichungen (im Moduldoc): ganzer File → ein `Vec<f32>` statt S
 
 Gesamtstand: **396 Tests**, fmt/clippy grün.
 
+### 3.29 Audio-Out (cpal) und DSP-Player-Kette (2027-01-01)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `playback/src/audio_out.rs` (Subagent impl-audioout, im Workspace verifiziert) | Audio-Out auf Basis **cpal 0.18.2** (Entscheidung aus 3.28): `list_output_devices` (Enumeration über default_host, ausfallende Geräte werden übersprungen), hardware-unabhängige `ConfigRange`/`SampleFormatInfo`-Repräsentation mit dünnen cpal-Adaptern, reine Verhandlungslogik `choose_output_config` (Kanäle exakt, Rate geclampt/nächstgelegene, Ties: f32>f64>i32>i16>u16 dann höhere Rate), `play_buffer` spielt einen f32-Puffer genau einmal auf dem Default-Device (Sample-Konvertierung f32→i16/u16/i32/f64 mit Clipping/Rundung, Callback nur Atomics+Condvar, `PlaybackHandle::wait_until_done`/`stop`), `AudioOutError` mit Display+Error | 18 grün + 1 `#[ignore]` (Verhandlung 9, Konvertierung 4, Callback-Mechanik 3, Input-Validierung, Enumerations-Smoke in beiden Fällen grün) |
+| `playback/src/player.rs` (Subagent impl-playerchain, im Workspace verifiziert) | Reine DSP-Kette ohne Audio-Hardware: `PlaybackGains { volume, sleep_timer_gain, transition_gain, normalization_gain }` (Default 1.0) mit `output_gain()` via `crossfade::playback_output_gain`; `process_buffer`/`process_file`: dekodiertes PCM → optional `ParametricEqualizer` (`process_pcm_float`, Config-Preamp als output_gain_db gemäß Kotlin `AudioRenderer.kt`, Kette Biquads→Profil-Preamp→Config-Preamp→Limiter) → Output-Gain pro Sample. `PlayerError` (Decode/Equalizer) | 7 (Identity bit-exakt, volume=0.5 exakt, volume=0 Stille, BASS-Preset messbar, Reihenfolge EQ→Gain doppelt nachgewiesen inkl. Limiter-Engagement bei ±0.95-Vollpegel+12 dB, process_file-Erfolg, Fehlerfall ohne Panic) |
+
+Dokumentierte Abweichungen/Ehrlichkeit: **Live-Wiedergabe ungetestet** — der Sinus-Test (`plays_sine_on_default_device`) ist `#[ignore]` und wurde bewusst nicht ausgeführt (hörbarer Ton auf dem Rechner des Nutzers = Side-Effect); ALSA meldet in der Build-Umgebung kein nutzbares Default-Device, der Enumerations-Smoke-Test ist in beiden Fällen grün. Manueller Nachhol-Test auf dem Desktop: `cargo test -p metrolist-playback -- --ignored`. Kein Resampling im Audio-Out (Rate-Mismatch → Pitch-Shift, späterer Slice); `#[ignore = "Grund"]` erst ab Rust 1.88 → plain `#[ignore]` mit Doc-Begründung (MSRV 1.85). Player-Kette: frischer Equalizer pro `process_buffer` (One-Shot; Streaming-Player sollen die Instanz halten), Output-Gain als Sample-Multiplikation statt Line-Volume (äquivalent für lineare Stufe nach EQ).
+
+Gesamtstand: **421 Tests** (+1 ignored Live-Test), fmt/clippy grün.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,
