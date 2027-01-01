@@ -19,11 +19,15 @@
 //! * [`parse_artist`]: artist-audience parsers (subscriber/monthly-listener
 //!   counts, locale-aware compact numbers) verified against the original's
 //!   27 locale fixtures.
+//! * [`transport_ureq`]: the real blocking HTTP transport (`UreqTransport`,
+//!   ureq 3.x with rustls) implementing [`client::HttpTransport`], with the
+//!   original's bounded-response strategy (`BoundedResponse.kt`).
 
 pub mod client;
 pub mod parse;
 pub mod parse_album;
 pub mod parse_artist;
+pub mod transport_ureq;
 
 pub use client::{
     HttpRequest, HttpResponse, HttpTransport, InnerTubeClient, TransportError,
@@ -36,3 +40,4 @@ pub use parse_artist::{
     monthly_audience_text, monthly_listeners_count, parse_artist_audience, parse_audience_count,
     parse_monthly_listener_count, parse_subscriber_count, ArtistAudience, AudienceCount,
 };
+pub use transport_ureq::{UreqTransport, DEFAULT_CONNECT_TIMEOUT, DEFAULT_OVERALL_TIMEOUT};

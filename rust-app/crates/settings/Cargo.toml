@@ -9,3 +9,6 @@ rust-version.workspace = true
 
 [dependencies]
 metrolist-core.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+secret-service = { version = "4", default-features = false, features = ["rt-async-io-crypto-rust"] }

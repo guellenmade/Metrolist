@@ -14,7 +14,12 @@
 //!   data loss,
 //! * [`store`]: typed settings store over `settings.properties` with the
 //!   original's lenient getter semantics, blob-key routing, atomic writes
-//!   and batch application for backup restores.
+//!   and batch application for backup restores,
+//! * [`secret_store`]: the `SecretStore` contract with the file-backed
+//!   fallback (`FileSecretStore`) and in-memory store,
+//! * [`secret_store_secret_service`] (Linux only): the Secret Service
+//!   (libsecret-compatible) [`SecretStore`] implementation ported from
+//!   `LinuxSecretServiceWriter.kt`/`PlatformSettings.desktop.kt`.
 
 pub mod keys;
 pub mod keys_delegate;
@@ -22,6 +27,8 @@ pub mod keys_public;
 pub mod paths;
 pub mod properties;
 pub mod secret_store;
+#[cfg(target_os = "linux")]
+pub mod secret_store_secret_service;
 pub mod store;
 
 pub use keys::{is_secret_key, secret_settings_keys, SECRET_SETTING_KEYS};
@@ -30,4 +37,6 @@ pub use keys_public::{is_public_setting_key, public_setting_keys, PUBLIC_SETTING
 pub use paths::{AppPaths, BaseDirs};
 pub use properties::{load, store, Properties};
 pub use secret_store::{FileSecretStore, MemorySecretStore, SecretStore, SecretStoreError};
+#[cfg(target_os = "linux")]
+pub use secret_store_secret_service::SecretServiceStore;
 pub use store::{format_java_float, AppliedBatch, SettingEntry, SettingsStore};

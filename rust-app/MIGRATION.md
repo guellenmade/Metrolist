@@ -331,6 +331,17 @@ Dokumentierte Abweichungen (im Moduldoc): Coroutines/StateFlow/Flow nicht portie
 
 Gesamtstand: **348 Tests**, fmt/clippy grün.
 
+### 3.26 HTTP-Transport (ureq) und Linux-SecretStore (2027-01-01)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `youtube/src/transport_ureq.rs` (Subagent impl-ureq, im Workspace verifiziert) | `UreqTransport` implementiert `client::HttpTransport` mit ureq 3.6.1 (rustls/ring + gzip, Default-Features): sync/blocking passend zum Trait, `http_status_as_error(false)` (jeder HTTP-Status als `Ok(HttpResponse)`, Statusprüfung bleibt beim `InnerTubeClient`), Bounded-Response-Strategie 1:1 aus `BoundedResponse.kt` (Fast-Fail bei deklariertem Content-Length > Limit, sonst Lesen von max. limit+1 Bytes via `take`), konfigurierbare Connect-/Overall-Timeouts (Default 30 s), Connection-Pooling via ureq-`Agent`. Entscheidung **ureq statt reqwest**: sync-Trait ohne Async-Runtime-Baum, kleinerer Dep-Tree; in DEPENDENCIES.md dokumentiert | 7 (Loopback-Server: Roundtrip, GET, 404 als Ok, Connect-Fehler, Limit-Fast-Fail, Limit beim Lesen, Timeout) |
+| `settings/src/secret_store_secret_service.rs` (Subagent impl-secretstore, im Workspace verifiziert) | `SecretServiceStore` implementiert `secret_store::SecretStore` auf Linux via secret-service 4.0.0 (`default-features = false`, `rt-async-io-crypto-rust`: zbus 4.4 + pure-Rust-Krypto aes/cbc/sha2/hkdf, kein OpenSSL; zbus 4.4 läuft neben slints zbus 5.19). Port aus `LinuxSecretServiceWriter.kt`/`PlatformSettings.desktop.kt`: ein Keyring-Item für den ganzen Store, Attribute service=`com.metrolist.desktop`/schema=`metrolist-settings`/account=`desktop-secrets` (portable `desktop-secrets-portable-<id>`), Label `Metrolist Desktop Secrets`, Payload `#metrolist-base64:`+Base64 (RFC 4648, Java-kompatibel inkl. unpadded) der Properties-Serialisierung aller Paare, Clear-Marker `__metrolist_clear__`, Record-Selection `maxBy(hasValues, modified, path)`. Sync über das `blocking`-Modul von secret-service (kein eigener Executor). Buffering/Flush wie `FileSecretStore` | 12 (Attribut-Mapping gegen Kotlin, Base64-Vektoren, Payload-Roundtrips, Buffering/Flush über Fake-Backend, Clear-Marker, Legacy ohne Präfix, Record-Selection, Debug-Redaction) |
+
+Dokumentierte Abweichungen (im Moduldoc): keine Unlock-Prompt-State-Machine (unlesbare Items -> `connect`-Fehler, Caller fällt auf `FileSecretStore` zurück); kein Pending-Journal/`recover()`; Payload ohne `#comment`/`#timestamp`-Header (beide Seiten ignorieren Kommentare beim Laden); flush updated das bei `connect` selektierte Item statt neu zu selektieren; eigener Base64-Codec statt `base64`-Crate; `Debug` redigiert Values. **Verifikation**: Read-only-Probe auf dem Session-Bus des Entwicklungsrechners bestätigte ein bestehendes Item des Kotlin-Originals mit exakt dem portierten Attribut-Set (Attribut-Zuordnung empirisch bestätigt; keine Secret-Werte gelesen, nichts geschrieben/gelöscht). Nicht live verifiziert: `get_secret`/`set_secret` gegen einen realen Keyring (Side-effect-Verbot) — nachholen mit Nutzer-Freigabe. ureq wurde im Workspace gegen die aufgelöste Version 3.6.1 getestet (Subagent-Scratch gegen 3.5.2), Clippy `incompatible_msrv` (MSRV 1.85) sauber.
+
+Gesamtstand: **367 Tests**, fmt/clippy grün.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,

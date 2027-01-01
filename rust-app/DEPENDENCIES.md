@@ -12,6 +12,8 @@ Stand: Session 2026-12-29. Pflicht laut Auftrag: Jede native Bibliothek/FFI und 
 | `serde` | 1.x (derive) | Serialisierung der Backup-/Settings-Modelle | MIT OR Apache-2.0 | alle vier | **Ja** | Aktiv gepflegt |
 | `serde_json` | 1.0.157 | JSON-Parsing von `backup.json`/`settings.json` | MIT OR Apache-2.0 | alle vier | **Ja** | Aktiv gepflegt |
 | `zip` | 7.3.0 | ZIP-Container für Backups (Lesen mit Limits); Achtung: der Reader kollabiert doppelte Namen intern — Duplikat-Erkennung erfolgt daher über einen eigenen Central-Directory-Scan in `archive.rs` | MIT | alle vier | **Ja** | Aktiv gepflegt |
+| `ureq` | 3.6.1 (Workspace-Eintrag `3.5`) | Blocking-HTTP-Transport für den InnerTube-Client (`UreqTransport` implementiert `HttpTransport` in `youtube/src/transport_ureq.rs`); Default-Features rustls (ring) + gzip. **Entscheidung gegen `reqwest`** (2027-01-01): Das `HttpTransport`-Trait ist synchron — ureq passt ohne Async-Runtime-Baum (reqwest/blocking zieht tokio mit), kleinerer Dep-Tree, schnellere Builds; reqwest bleibt Kandidat für WebSocket (Abschnitt 2) | MIT/Apache-2.0 | alle vier | **Ja** | Aktiv gepflegt |
+| `secret-service` | 4.0.0 (`default-features = false`, Feature `rt-async-io-crypto-rust`) | Linux-`SecretStore` (`SecretServiceStore` in `settings/src/secret_store_secret_service.rs`) über D-Bus Secret Service, libsecret-kompatibel (Attribute 1:1 aus `PlatformSettings.desktop.kt` portiert); pure-Rust-Krypto (aes/cbc/sha2/hkdf), **kein OpenSSL**; zbus 4.4 läuft dabei neben slints zbus 5.19 im Baum | MIT | Linux | **Ja** | Aktiv gepflegt |
 
 Features von `slint`: `std`, `backend-winit`, `renderer-software` (tiny-skia, pure Rust — keine GPU/System-GL-Abhängigkeit, CI-freundlich), `compat-1-18` (von Slint 1.19 zwingend verlangt).
 
@@ -26,10 +28,10 @@ Jede Aufnahme erfolgt erst nach Prüfung von Zweck, Pflegezustand, Zielplattform
 | Bedürfnis (Beleg) | Kandidaten | Lizenz (typisch) | Plattformen | Anmerkung |
 |---|---|---|---|---|
 | SQLite mit Migrationen (`data.md`) | `rusqlite` (bundled) **— inzwischen eingebunden, siehe Abschnitt 1** | MIT | alle vier | Room-Schemas 36–73 nachbauen |
-| HTTP/WS-Client (`youtube.md`, `social.md`) | `reqwest` + `tokio-tungstenite` | MIT/Apache-2.0 | alle vier | Ktor/OkHttp-Ersatz |
+| HTTP/WS-Client (`youtube.md`, `social.md`) | `reqwest` + `tokio-tungstenite` | MIT/Apache-2.0 | alle vier | **HTTP inzwischen durch `ureq` ersetzt (Abschnitt 1, Entscheidung dort dokumentiert)**; reqwest/tokio-tungstenite bleibt Kandidat für WebSocket (Social/Listen Together) |
 | JSON (`tests.md`) | `serde`/`serde_json` **— inzwischen eingebunden, siehe Abschnitt 1** | MIT/Apache-2.0 | alle vier | kotlinx-serialization-Ersatz |
 | Async-Runtime | `tokio` | MIT | alle vier | Coroutines-Ersatz |
-| Secret Store Linux (`data.md`) | `secret-service` (D-Bus, zbus) | MIT | Linux | libsecret-Kompatibilität (Attribute!) prüfen |
+| Secret Store Linux (`data.md`) | `secret-service` (D-Bus, zbus) **— inzwischen eingebunden, siehe Abschnitt 1** | MIT | Linux | libsecret-Kompatibilität über Attribute 1:1 portiert und per Read-only-Probe gegen ein Bestands-Item des Originals bestätigt |
 | Secret Store Windows (`data.md`) | `windows`-Crate (DPAPI `CryptProtectData`) | MIT | Windows | Entropy `MetrolistDesktopSecretsV1` exakt |
 | MPRIS (`desktop.md`) | `zbus` + eigene MPRIS-Implementierung | MIT | Linux | dbusName `org.mpris.MediaPlayer2.metrolist` |
 | Tray (`desktop.md`) | `tray-icon` oder `ksni` | MIT/Apache-2.0 | Linux/Windows | Nucleus-Ersatz |
