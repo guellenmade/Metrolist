@@ -7,6 +7,7 @@
 
 slint::include_modules!();
 
+pub mod shell;
 pub mod theme;
 
 pub use slint;

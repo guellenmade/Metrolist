@@ -414,6 +414,18 @@ Dokumentierte Abweichungen (im Moduldoc): Rueckgabe ist das portierte `DynamicSc
 
 Gesamtstand: **515 Tests** (+1 ignored Live-Test), fmt/clippy grün.
 
+### 3.33 UI Slice 1: App-Shell mit 5-Tab-Navigation und Dynamic-Color-Theme (2027-01-01)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `ui/ui/app-window.slint` (Hauptagent, erweitert) | App-Shell statt leerem Fenster: `NavTab`-Komponente (M3-Selektionspille 56x32/16px Radius mit geometrischem Icon-Platzhalter, Label 12px, selected/unselected-Farben) + Fenster mit 96px-Navigationsrail (`surface_container`) und den 5 Desktop-Tabs aus dem navigation.md-Inventar in Original-Reihenfolge, 1px-`outline_variant`-Trennlinie, Inhaltsplatzhalter mit aktuellem Tab-Label; Theme-Farben als `in property <color>` mit Dark-Baseline-Defaults (Rust setzt sie), `current-tab` als internes Property + `tab-selected(int)`-Callback | — (Slint; Projekt-Regel: keine kodierten UI-Tests) |
+| `ui/src/shell.rs` (Hauptagent, neu) | `TabInfo { id, label_key, icon_outlined, icon_selected }` + `DESKTOP_TABS` (5 Tabs mit IDs HOME/LIBRARY/HISTORY/STATISTICS/LISTEN_TOGETHER, String-Keys home/filter_library/menu_history/statistics/desktop_navigation_together, Outlined/Selected-Icon-Namen exakt aus navigation.md); `apply_theme(window, seed, is_dark, palette_style)` — generiert das Scheme über `theme_color_scheme` (inkl. Legibility-Fallback) und setzt die 7 Shell-Farben (background, surface_container, secondary_container, on_secondary_container, on_surface, on_surface_variant, outline_variant) aus `role_argb`; `slint_color`-ARGB→slint::Color-Konvertierung | 3 (Tab-Metadaten gegen Inventar, ARGB-Kanalreihenfolge der Slint-Konvertierung, Default-Seed 0xFF6750A4) |
+| `ui/src/lib.rs` + `app/src/main.rs` (Hauptagent, erweitert) | `pub mod shell;`; main startet das Fenster und wendet das Theme an (Default-Seed, TonalSpot, dark-Default wie das bisherige Skeleton — System-Theme-Folgen kommt mit der Settings-Slice) | — |
+
+Dokumentierte Platzhalter/Grenzen (in den Dateien kommentiert): englische Tab-Labels als Platzhalter bis zur Lokalisierungs-Slice (String-Keys in `DESKTOP_TABS` erhalten); geometrische Icon-Platzhalter bis zur Icons-Slice (Icon-Namen in `DESKTOP_TABS` erhalten); Screen-Inhalte Platzhalter bis zu den Screen-Slices; persistierte Tab-Reihenfolge/Sichtbarkeit/`listenTogetherEnabled` und Sidebar-Editor sind Settings-Slices; das Fenster wurde nicht gestartet (hörbarer/sichtbarer Side-Effect auf dem Desktop des Nutzers) — verifiziert ist Build + Clippy + Tests. Slint-Lektion: intern zugewiesene Properties muessen plain `property` statt `in property` sein ("Assignment on an 'in' property").
+
+Gesamtstand: **518 Tests** (+1 ignored Live-Test), fmt/clippy grün, App-Binary baut.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,

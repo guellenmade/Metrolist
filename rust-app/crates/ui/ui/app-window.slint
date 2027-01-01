@@ -1,20 +1,201 @@
 // Copyright (C) 2026 Metrolist contributors
 // SPDX-License-Identifier: GPL-3.0-only
 //
-// Initial application shell. The full Material-3-Expressive theme and all
-// screens are ported incrementally; see rust-app/FEATURE_PARITY.md.
+// Application shell: desktop navigation rail with the 5 top-level tabs
+// (HOME / LIBRARY / HISTORY / STATISTICS / LISTEN_TOGETHER, see
+// rust-app/docs/inventory/navigation.md) and a content placeholder.
+//
+// Theme colors are set from Rust (shell::apply_theme) through the ported
+// Dynamic Color pipeline; the defaults below are the dark baseline so this
+// file also renders standalone. Tab labels are English placeholders until
+// the localization slice ports the composeResources strings (the string
+// keys live in shell::DESKTOP_TABS). Tab icons are geometric placeholders
+// until the icons slice ports the Material Symbol paths. Screens are
+// placeholders until the screen slices land (FEATURE_PARITY.md).
+
+component NavTab inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected;
+    in property <color> color-on-surface;
+    in property <color> color-on-surface-variant;
+    in property <color> color-secondary-container;
+    in property <color> color-on-secondary-container;
+    callback clicked;
+
+    height: 64px;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 4px;
+        padding: 4px;
+
+        // M3 selection indicator pill with a geometric icon placeholder.
+        Rectangle {
+            width: 56px;
+            height: 32px;
+            border-radius: 16px;
+            background: selected ? color-secondary-container : transparent;
+
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 10px;
+                background: selected ? color-on-secondary-container : color-on-surface-variant;
+            }
+        }
+
+        Text {
+            text: label;
+            font-size: 12px;
+            color: selected ? color-on-surface : color-on-surface-variant;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
 
 export component AppWindow inherits Window {
     title: "Metrolist";
     preferred-width: 1280px;
     preferred-height: 800px;
-    background: #1b1b1f;
 
-    Text {
-        text: "Metrolist";
-        color: #e6e1e5;
-        font-size: 28px;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    // Theme colors, set from Rust (shell::apply_theme). Defaults are the
+    // dark baseline of the ported default-seed scheme.
+    in property <color> color-background: #141218;
+    in property <color> color-surface-container: #211f24;
+    in property <color> color-secondary-container: #4a4458;
+    in property <color> color-on-secondary-container: #e8def8;
+    in property <color> color-on-surface: #e6e0e9;
+    in property <color> color-on-surface-variant: #cac4cf;
+    in property <color> color-outline-variant: #49454e;
+
+    property <int> current-tab: 0;
+    callback tab-selected(int);
+
+    // English placeholder labels (localization slice replaces these with
+    // the ported composeResources strings; keys in shell::DESKTOP_TABS).
+    property <string> label-home: "Home";
+    property <string> label-library: "Library";
+    property <string> label-history: "History";
+    property <string> label-statistics: "Statistics";
+    property <string> label-together: "Together";
+
+    background: color-background;
+
+    HorizontalLayout {
+        Rectangle {
+            width: 96px;
+            background: color-surface-container;
+
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                alignment: start;
+
+                NavTab {
+                    label: root.label-home;
+                    selected: root.current-tab == 0;
+                    color-on-surface: root.color-on-surface;
+                    color-on-surface-variant: root.color-on-surface-variant;
+                    color-secondary-container: root.color-secondary-container;
+                    color-on-secondary-container: root.color-on-secondary-container;
+                    clicked => {
+                        root.current-tab = 0;
+                        root.tab-selected(0);
+                    }
+                }
+
+                NavTab {
+                    label: root.label-library;
+                    selected: root.current-tab == 1;
+                    color-on-surface: root.color-on-surface;
+                    color-on-surface-variant: root.color-on-surface-variant;
+                    color-secondary-container: root.color-secondary-container;
+                    color-on-secondary-container: root.color-on-secondary-container;
+                    clicked => {
+                        root.current-tab = 1;
+                        root.tab-selected(1);
+                    }
+                }
+
+                NavTab {
+                    label: root.label-history;
+                    selected: root.current-tab == 2;
+                    color-on-surface: root.color-on-surface;
+                    color-on-surface-variant: root.color-on-surface-variant;
+                    color-secondary-container: root.color-secondary-container;
+                    color-on-secondary-container: root.color-on-secondary-container;
+                    clicked => {
+                        root.current-tab = 2;
+                        root.tab-selected(2);
+                    }
+                }
+
+                NavTab {
+                    label: root.label-statistics;
+                    selected: root.current-tab == 3;
+                    color-on-surface: root.color-on-surface;
+                    color-on-surface-variant: root.color-on-surface-variant;
+                    color-secondary-container: root.color-secondary-container;
+                    color-on-secondary-container: root.color-on-secondary-container;
+                    clicked => {
+                        root.current-tab = 3;
+                        root.tab-selected(3);
+                    }
+                }
+
+                NavTab {
+                    label: root.label-together;
+                    selected: root.current-tab == 4;
+                    color-on-surface: root.color-on-surface;
+                    color-on-surface-variant: root.color-on-surface-variant;
+                    color-secondary-container: root.color-secondary-container;
+                    color-on-secondary-container: root.color-on-secondary-container;
+                    clicked => {
+                        root.current-tab = 4;
+                        root.tab-selected(4);
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            width: 1px;
+            background: color-outline-variant;
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+            background: color-background;
+
+            VerticalLayout {
+                alignment: center;
+                spacing: 12px;
+                padding: 24px;
+
+                Text {
+                    text: root.current-tab == 0 ? root.label-home :
+                          root.current-tab == 1 ? root.label-library :
+                          root.current-tab == 2 ? root.label-history :
+                          root.current-tab == 3 ? root.label-statistics :
+                          root.label-together;
+                    font-size: 28px;
+                    color: color-on-surface;
+                    horizontal-alignment: center;
+                }
+
+                Text {
+                    text: "Screen content is ported incrementally — see rust-app/FEATURE_PARITY.md";
+                    font-size: 14px;
+                    color: color-on-surface-variant;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+        }
     }
 }
