@@ -320,6 +320,17 @@ Objekts und `AutoEqCatalog.kt` (Ktor/Coroutines) nicht portiert; Kotlin-Exceptio
 
 Gesamtstand: **309 Tests**, fmt/clippy grün.
 
+### 3.25 Crossfade und Sleep Timer (2027-01-01)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `playback/src/crossfade.rs` (Subagenten-Datei, im Workspace integriert und verifiziert) | Port von `Crossfade.kt`: `PlaybackCrossfadeState<T>`/`PlaybackCrossfadeController<T>` (start/update/complete/cancel als synchrone Feldmutation statt StateFlow), `PlaybackCrossfadeSkip` mit `PLAYBACK_CROSSFADE_SKIP_MS` (300 ms), Equal-Power-Gain-Kurve `playback_crossfade_gains` mit Clamping und nextDown-Kante, `playback_crossfade_progress`, `should_start_playback_crossfade`, `playback_crossfade_duration_ms`, `playback_output_gain`, `playback_instance_id_for_current_player`. Nur std, keine neuen Dependencies | 22 |
+| `playback/src/sleep_timer.rs` (Subagenten-Datei, im Workspace integriert und verifiziert) | Port von `SleepTimerController.kt`, `SleepTimerDefaults.kt`, `QueueSource.kt` (Queue-Source-Klassifikation) und desktop `SleepTimerDeadline.kt`/`DesktopQueueTransitions.kt`: `SleepTimerState`, `SleepTimerDefaults`, `SleepTimerDeadline` mit injizierbarer Clock, `remaining_output_ms`, `end_of_song_sleep_timer_progress`, `current_track_remaining_ms`, `FadeOut` mit `FADE_DURATION_MS` (60 s), `sleep_timer_phase`/`SleepTimerPhase`/`deadline_fade_gain`, `is_at_playlist_end` mit Queue-Source-Konstanten, `is_live_for_sleep_timer` mit `LivePlaybackResource`. Nur std, keine neuen Dependencies | 17 (88 in playback) |
+
+Dokumentierte Abweichungen (im Moduldoc): Coroutines/StateFlow/Flow nicht portiert (Zustaende als plain fields, pollen statt collecten; Controller-Job-Control-Flow und `SleepTimerPlayer`-Interface bleiben Engine-Layer); Kotlin-Default-Argumente als explizite Parameter; `Long`-Overflow wrappt via `wrapping_*` wie die JVM; `Float.toLong()` -> `as i64` (gleiche Semantik); sin/cos nativ auf f32 statt f64-gerundet, Tests gegen Referenzwerte mit Toleranz statt bit-exakt; `coerceIn` als NaN-propagierende Helper; `1f.nextDown()` als privater `just_below_one()`-Helper ueber die Bitdarstellung, weil `f32::next_down` erst ab Rust 1.86 stabil ist und die Workspace-MSRV 1.85 betraegt (Clippy `incompatible_msrv`; Fix beim Integration im Hauptagenten, fuer 1.0 bit-identisch). Nicht portiert: `songsShareAlbum`/`playbackNormalizationGain` (brauchen Song-Modell bzw. Settings), Settings-Persistenz des Sleep Timers; `is_at_playlist_end` nimmt Queue-Source-Titel direkt entgegen statt an `MusicQueue` verdrahtet zu sein (Verdrahtung bleibt Player-Layer).
+
+Gesamtstand: **348 Tests**, fmt/clippy grün.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,
