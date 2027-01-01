@@ -22,11 +22,21 @@
 //! * [`transport_ureq`]: the real blocking HTTP transport (`UreqTransport`,
 //!   ureq 3.x with rustls) implementing [`client::HttpTransport`], with the
 //!   original's bounded-response strategy (`BoundedResponse.kt`).
+//! * [`parse_search`]: search-results parser (`parse_search_results`),
+//!   verified against an anonymously captured live fixture
+//!   (`fixtures/search-daft-punk.json`), mapping semantics ported from
+//!   `YouTubeSearchOperations.kt`.
+//! * [`parse_browse`]: home-feed shelf parser (`parse_home_shelves`) with the
+//!   desktop `FEmusic_library*` filter, verified against an anonymously
+//!   captured live fixture (`fixtures/browse-home.json`), mapping semantics
+//!   ported from `YouTubeBrowseOperations.kt`.
 
 pub mod client;
 pub mod parse;
 pub mod parse_album;
 pub mod parse_artist;
+pub mod parse_browse;
+pub mod parse_search;
 pub mod transport_ureq;
 
 pub use client::{
@@ -39,5 +49,11 @@ pub use parse_album::{parse_album_header, parse_availability, AlbumHeader, Avail
 pub use parse_artist::{
     monthly_audience_text, monthly_listeners_count, parse_artist_audience, parse_audience_count,
     parse_monthly_listener_count, parse_subscriber_count, ArtistAudience, AudienceCount,
+};
+pub use parse_browse::{
+    is_library_browse_id, parse_home_shelves, BrowseItem, BrowseItemType, BrowseShelf,
+};
+pub use parse_search::{
+    parse_search_results, SearchArtist, SearchResultItem, SearchResultKind, SearchResults,
 };
 pub use transport_ureq::{UreqTransport, DEFAULT_CONNECT_TIMEOUT, DEFAULT_OVERALL_TIMEOUT};

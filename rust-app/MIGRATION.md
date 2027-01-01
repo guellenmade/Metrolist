@@ -342,6 +342,18 @@ Dokumentierte Abweichungen (im Moduldoc): keine Unlock-Prompt-State-Machine (unl
 
 Gesamtstand: **367 Tests**, fmt/clippy grün.
 
+### 3.27 Search- und Home-Parser gegen anonyme Live-Fixtures (2027-01-01)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `youtube/fixtures/` (Hauptagent) | Anonym capturte echte WEB_REMIX-Responses (2027-01-01, kein Cookie/Auth/Visitor-Data, oeffentlicher Web-Key aus ytcfg): `search-daft-punk.json` (/search, query="Daft Punk", 33 Items), `browse-home.json` (/browse FEmusic_home, 3 Carousels/28 Items), `player-anon.json` (/player: anonym UNPLAYABLE mit videoDetails, ohne streamingData — dokumentiert die PoToken-Blockade). Capture-Bedingungen in `fixtures/README.md` | — |
+| `youtube/src/parse_search.rs` (Subagent impl-searchparse, im Workspace verifiziert) | `parse_search_results` -> `SearchResults`/`SearchResultItem`/`SearchResultKind` (Song/Video/Artist/Album/Playlist/Episode/Podcast/Browse) mit Titeln, Interpreten inkl. Browse-IDs, video_id/browse_id, Dauer, Play-Counts, Jahr, type_label. Mapping-Semantik aus `YouTubeSearchOperations.kt` (Flex-Column-Runs, VideoType-Marker ATV/OMV/UGC, Fallback-Artists, extractYear-Pass). `ParseError` aus `crate::parse` wiederverwendet | 14 (Fixture-Werte per Python vorverifiziert; zusaetzlich Differential-Check: alle 33 Items feldidentisch mit unabhaengiger Python-Referenzimplementierung) |
+| `youtube/src/parse_browse.rs` (Subagent impl-browseparse, im Workspace verifiziert) | `parse_home_shelves` -> `BrowseShelf`/`BrowseItem`/`BrowseItemType` aus `singleColumnBrowseResultsRenderer` -> `musicCarouselShelfRenderer` -> `musicTwoRowItemRenderer` (Titel, Subtitle, browse_id/params/video_id/playlist_id, Thumbnail, Typ-Ableitung). **Eingebauter `FEmusic_library*`-Filter** (`is_library_browse_id`) als Desktop-Home-Projekt-Regel — verwirft Shelves und Items mit Library-Browse-IDs. Mapping aus `YouTubeBrowseOperations.kt` | 9 (Fixture-Werte per Python vorverifiziert; Library-Filter gegen synthetische Mini-JSONs; Fehlerfälle ohne Panic) |
+
+Dokumentierte Abweichungen (in den Moduldocs): Search — abgeflachtes Model statt `YTItem`-Hierarchie, erweitertes Type-Label-Set (Original quirk: "Artist"/"Episode"-Labels wurden zu Fallback-Artist-Namen), keine Continuations/Chips/Operation-Level-Features (Top-Result-Lookup, Card-Artist-Completion, Blocked-Content-Filter gehoeren in die App-Schicht). Browse — nur `musicTwoRowItemRenderer`, keine Chips/Continuation-Token/List-Style-Shelves, Titel ungetrimmt wie Kotlin `firstRunText`, `playlist_id` als Ergaenzung ueber das Original hinaus. Clippy-Nacharbeit beim Integration: 3x `map_or(false, ..)` -> `is_some_and(..)` in parse_search.rs (Subagent-Scratch lief nur `cargo test`, nicht Clippy). **Nicht moeglich/geplant**: Player-/Streaming-Parser — anonyme /player-Antwort ist UNPLAYABLE ohne PoToken (WebView-Minting ist ein spaeterer, separat freigegebener Block).
+
+Gesamtstand: **390 Tests**, fmt/clippy grün.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,
