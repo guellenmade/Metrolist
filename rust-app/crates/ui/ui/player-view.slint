@@ -1,0 +1,112 @@
+// Copyright (C) 2026 Metrolist contributors
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// Bottom player bar (StandardBottomPlayer role in the original): track
+// title, state text and play/stop buttons. Sound is produced only on an
+// explicit click on "Play demo" (player_bar::play_demo). Status texts are
+// English placeholders until the localization slice. Pause/seek/streaming
+// come with the streaming player slice.
+
+export component BottomPlayer inherits Rectangle {
+    // 0 = idle, 1 = loading, 2 = playing, 3 = error (player_bar::STATE_*).
+    in property <int> state: 0;
+    in property <string> track-title: "";
+    in property <string> error-detail: "";
+    in property <color> color-surface-container: #211f24;
+    in property <color> color-outline-variant: #49454e;
+    in property <color> color-on-surface: #e6e0e9;
+    in property <color> color-on-surface-variant: #cac4cf;
+    in property <color> color-primary: #cfbdfe;
+    in property <color> color-on-primary: #36275d;
+    callback play-requested;
+    callback stop-requested;
+
+    height: 72px;
+    background: color-surface-container;
+
+    // Top divider.
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 1px;
+        background: color-outline-variant;
+    }
+
+    HorizontalLayout {
+        padding: 16px;
+        spacing: 16px;
+        alignment: center;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            alignment: center;
+
+            Text {
+                text: root.track-title == "" ? "No track loaded" : root.track-title;
+                font-size: 14px;
+                color: root.color-on-surface;
+                overflow: elide;
+            }
+
+            Text {
+                text: root.state == 0 ? "Idle" :
+                      root.state == 1 ? "Loading…" :
+                      root.state == 2 ? "Playing" : "Error";
+                font-size: 11px;
+                color: root.color-on-surface-variant;
+            }
+
+            if root.state == 3 : Text {
+                text: root.error-detail;
+                font-size: 11px;
+                color: root.color-on-surface-variant;
+                overflow: elide;
+            }
+        }
+
+        Rectangle {
+            width: 96px;
+            height: 36px;
+            border-radius: 18px;
+            background: root.state == 2 ? root.color-outline-variant : root.color-primary;
+
+            Text {
+                text: root.state == 2 ? "Playing" : "Play demo";
+                font-size: 13px;
+                color: root.state == 2 ? root.color-on-surface : root.color-on-primary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            TouchArea {
+                clicked => {
+                    if root.state != 2 {
+                        root.play-requested();
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            width: 64px;
+            height: 36px;
+            border-radius: 18px;
+            border-width: 1px;
+            border-color: root.color-outline-variant;
+
+            Text {
+                text: "Stop";
+                font-size: 13px;
+                color: root.color-on-surface;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            TouchArea {
+                clicked => { root.stop-requested(); }
+            }
+        }
+    }
+}

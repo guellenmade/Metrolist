@@ -2663,6 +2663,7 @@ name = "metrolist-ui"
 version = "0.1.0"
 dependencies = [
  "metrolist-core",
+ "metrolist-playback",
  "metrolist-youtube",
  "slint",
  "slint-build",

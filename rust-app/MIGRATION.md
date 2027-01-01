@@ -453,6 +453,18 @@ Dokumentierte Abweichungen/Grenzen: Suchleiste als Inline-Leiste über dem Conte
 
 Gesamtstand: **535 Tests** (+3 ignored Live-Tests: Audio, Home, Search — Home und Search manuell grün verifiziert), fmt/clippy grün, App-Binary baut.
 
+### 3.36 UI Slice 4: Bottom-Player-Bar mit erstem hörbaren End-to-End-Pfad (2027-01-20)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `ui/src/player_bar.rs` (Hauptagent, neu) | `play_demo(window)`: decodiert die Original-AAC-Fixture (`demo_fixture_path()` → `shared/src/desktopTest/resources/ffmpeg/aac-140.m4a`) auf einem Hintergrund-Thread über `decode_audio_file` → `process_buffer` (keine EQ, `PlaybackGains::default()`) und startet auf dem Event-Loop `play_buffer` (Stream-Erzeugung auf dem UI-Thread); Handle in `thread_local!` `CURRENT_PLAYBACK` (vermeidet Send-Anforderungen an cpal::Stream); Completion-Rückkehr zu Idle nach Puffer-Dauer + 250 ms mit **Generations-Guard** (`PLAYBACK_GENERATION` AtomicU64 — stale Sleeper dürfen kein neueres Playback zurücksetzen); `stop_playback(window)` consumt das Handle (`handle.stop()`), invalidiert Sleeper und setzt Idle; `PlayerBarError` (Decode/Process/Output) | 2 (Fixture decodiert durch die komplette DSP-Kette: 44100 Hz/2ch, nicht leer, RMS > 0.001 — **kein Audio-Output in Tests**; Pfad zeigt in die Original-Resources und existiert) |
+| `ui/ui/player-view.slint` + `ui/ui/app-window.slint` (Hauptagent) | `BottomPlayer`-Komponente (72px, `surface_container`, Top-Divider `outline_variant`, Titel + Zustandstext + Error-Detail, Play-Button als `primary`-Pille mit `on_primary`-Text (deaktiviert während Playing), Stop-Button als Outline-Pille) + AppWindow: Root-Layout in `VerticalLayout` gewrappt (HorizontalLayout mit `vertical-stretch: 1` + BottomPlayer unten), neue Properties `player-state`/`player-track-title`/`player-error-detail`/`color-on-primary` + Callbacks `play-requested`/`stop-requested` | — (Slint; keine kodierten UI-Tests laut Projekt-Regel) |
+| `ui/src/lib.rs`, `ui/Cargo.toml`, `ui/src/shell.rs`, `app/src/main.rs` (Hauptagent) | `pub mod player_bar;`; `metrolist-playback`-Dependency für die UI-Crate (Cargo.lock geändert — mitcommitted); `apply_theme` setzt zusätzlich `color_on_primary` (Role::OnPrimary); main verdrahtet `on_play_requested` → `play_demo` und `on_stop_requested` → `stop_playback` über `Weak::upgrade` | — |
+
+**Ehrlichkeit zur Verifikation**: Ton wird ausschließlich auf expliziten Nutzer-Klick erzeugt („Play demo“); ich habe nichts abgespielt (Side-Effect auf dem Rechner des Nutzers). Verifiziert sind Build, Clippy, Tests und die Dekodier-/DSP-Kette per Test; das tatsächliche Hörbar-Sein und das Device-Rate-Matching (Pitch-Shift bei Rate-Mismatch, dokumentierte `audio_out`-Grenze) muss der Nutzer durch Klicken prüfen. Pause/Seek gibt es mit dem One-Shot-`play_buffer` nicht (Streaming-Player-Slice).
+
+Gesamtstand: **537 Tests** (+3 ignored Live-Tests), fmt/clippy grün, App-Binary baut.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,

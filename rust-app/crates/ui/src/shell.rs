@@ -85,6 +85,7 @@ pub fn apply_theme(
     window.set_color_on_surface_variant(color(Role::OnSurfaceVariant));
     window.set_color_outline_variant(color(Role::OutlineVariant));
     window.set_color_primary(color(Role::Primary));
+    window.set_color_on_primary(color(Role::OnPrimary));
 }
 
 #[cfg(test)]

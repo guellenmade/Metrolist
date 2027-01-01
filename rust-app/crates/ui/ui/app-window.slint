@@ -16,6 +16,7 @@
 
 import { HomeView, HomeRow } from "home-view.slint";
 import { SearchView, SearchRow } from "search-view.slint";
+import { BottomPlayer } from "player-view.slint";
 
 component NavTab inherits Rectangle {
     in property <string> label;
@@ -97,6 +98,14 @@ export component AppWindow inherits Window {
     callback tab-selected(int);
     callback search-requested(string);
 
+    // Bottom player bar state (player_bar::play_demo / stop_playback).
+    in property <int> player-state: 0;
+    in property <string> player-track-title: "";
+    in property <string> player-error-detail: "";
+    in property <color> color-on-primary: #36275d;
+    callback play-requested;
+    callback stop-requested;
+
     // English placeholder labels (localization slice replaces these with
     // the ported composeResources strings; keys in shell::DESKTOP_TABS).
     property <string> label-home: "Home";
@@ -107,7 +116,10 @@ export component AppWindow inherits Window {
 
     background: color-background;
 
-    HorizontalLayout {
+    VerticalLayout {
+        HorizontalLayout {
+            vertical-stretch: 1;
+
         Rectangle {
             width: 96px;
             background: color-surface-container;
@@ -288,6 +300,21 @@ export component AppWindow inherits Window {
                     }
                 }
             }
+        }
+    }
+
+        BottomPlayer {
+            state: root.player-state;
+            track-title: root.player-track-title;
+            error-detail: root.player-error-detail;
+            color-surface-container: root.color-surface-container;
+            color-outline-variant: root.color-outline-variant;
+            color-on-surface: root.color-on-surface;
+            color-on-surface-variant: root.color-on-surface-variant;
+            color-primary: root.color-primary;
+            color-on-primary: root.color-on-primary;
+            play-requested => { root.play-requested(); }
+            stop-requested => { root.stop-requested(); }
         }
     }
 }

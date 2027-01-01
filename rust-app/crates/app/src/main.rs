@@ -1,6 +1,7 @@
 //! Metrolist desktop application entry point.
 
 use metrolist_ui::home::load_home;
+use metrolist_ui::player_bar::{play_demo, stop_playback};
 use metrolist_ui::search::load_search;
 use metrolist_ui::shell::apply_theme;
 use metrolist_ui::slint::ComponentHandle;
@@ -24,6 +25,19 @@ fn main() -> Result<(), metrolist_ui::slint::PlatformError> {
     window.on_search_requested(move |query| {
         if let Some(window) = weak.upgrade() {
             load_search(&window, query.to_string());
+        }
+    });
+    // Bottom player bar: demo playback only on an explicit user click.
+    let weak = window.as_weak();
+    window.on_play_requested(move || {
+        if let Some(window) = weak.upgrade() {
+            play_demo(&window);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_stop_requested(move || {
+        if let Some(window) = weak.upgrade() {
+            stop_playback(&window);
         }
     });
     window.run()
