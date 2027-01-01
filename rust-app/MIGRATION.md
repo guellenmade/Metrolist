@@ -354,6 +354,17 @@ Dokumentierte Abweichungen (in den Moduldocs): Search — abgeflachtes Model sta
 
 Gesamtstand: **390 Tests**, fmt/clippy grün.
 
+### 3.28 FFmpeg-Decoder-Slice und Audio-Out-Entscheidung (2027-01-01)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `playback/src/decoder.rs` (Subagent impl-decoder, im Workspace verifiziert) | `decode_audio_file` auf Basis **ffmpeg-next 9.1.0** (ffmpeg-sys-next 9.1.1, dynamisches Linken via pkg-config gegen System-FFmpeg n9.1): Demuxer öffnet lokale Datei oder HLS-Playlist, erster Audio-Stream, alle Frames dekodiert, libswresample konvertiert zu interleaved f32 bei nativer Rate/Kanalzahl (1:1, nur Format-/Planar-Konvertierung). `DecodedAudio { sample_rate, channels, samples }` mit `frames()`/`rms()`, `DecodeError` (Io/Init/Demux/NoAudioStream/Decode/Resample) mit Display+Error. `ffmpeg_next::init()` einmal pro Prozess via OnceLock. Semantische Referenz: Kotlin `AudioDecoder.kt`/`FFmpegFrameGrabber.kt`/`AudioPlayer.kt` (nur Decode-Semantik, nicht die JavaCPP-Maschinerie) | 6 (aac-140.m4a: 44100 Hz/2ch/88200 Frames exakt = 2,0 s; opus-251.webm: 48000 Hz/2ch/96000 Frames; hls.m3u8 über 3 .ts-Segmente: 44100 Hz/2ch/90112 Frames; **bit-exakter Abgleich gegen ffmpeg-CLI-Referenz über alle 176400 Samples** (Differenz 0); Fehlerfälle ohne Panic) |
+| DEPENDENCIES.md (Hauptagent) | Audio-Out-Entscheidung: **cpal als portable Basis** (ALSA unter Linux, WASAPI unter Windows; cpal 0.18.2 baut auf dem Entwicklungsrechner gegen ALSA verifiziert) statt nativer PipeWire-Direktansteuerung wie im Original — eine API für beide Zielplattformen; native pipewire-Crate für Device-Monitor-/Low-Latency-Parität bleibt spätere Option. Einbindung folgt im Audio-Out-Slice | — |
+
+Dokumentierte Abweichungen (im Moduldoc): ganzer File → ein `Vec<f32>` statt Streaming; f32 statt S16 (passt zum Equalizer/Crossfade-DSP); keine Netzwerk-Optionen, kein Video, kein Requested-Output-Format; Resampler lazy aus dem ersten Frame, konstantes Format vorausgesetzt (Mid-Stream-Change → `Resample`-Fehler); Encoder-Delay-Trimming wie libavformat/libavcodec-Default (= ffmpeg-CLI-Verhalten, gegen das getestet wird). **Versionskopplung**: ffmpeg-next 8.x kompiliert nicht gegen FFmpeg-9.1-Header (16 Fehler), Major 9 nötig; ffmpeg-next/ffmpeg-sys-next 9.x nutzen edition 2024 → effektive Mindest-rustc 1.85 = exakt die Workspace-MSRV (kein Spielraum nach unten; verifiziert mit rustc 1.97.1, ein Build mit exakt 1.85 war mangels installierter Toolchain nicht möglich — offen). MSRV des Dep-Baums: keine Crate deklariert rust-version > 1.85.
+
+Gesamtstand: **396 Tests**, fmt/clippy grün.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,

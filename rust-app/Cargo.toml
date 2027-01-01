@@ -28,6 +28,7 @@ metrolist-settings = { path = "crates/settings" }
 metrolist-ui = { path = "crates/ui" }
 metrolist-youtube = { path = "crates/youtube" }
 ureq = "3.5"
+ffmpeg-next = "9"
 
 [profile.release]
 lto = "thin"

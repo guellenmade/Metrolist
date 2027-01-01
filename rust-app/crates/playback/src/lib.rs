@@ -20,11 +20,19 @@
 //!   playlist-end/live checks, ported from `SleepTimerController.kt`,
 //!   `SleepTimerDefaults.kt`, `QueueSource.kt` and the desktop
 //!   `SleepTimerDeadline.kt`/`DesktopQueueTransitions.kt`.
+//! * [`decoder`]: the FFmpeg audio decoder slice (`decode_audio_file`),
+//!   demuxing and decoding the first audio stream of a local file or HLS
+//!   playlist to interleaved `f32` PCM via `ffmpeg-next` 9.1 (dynamically
+//!   linked against the system FFmpeg), verified against the original's
+//!   media fixtures and the ffmpeg CLI reference.
 
 pub mod crossfade;
+pub mod decoder;
 pub mod equalizer;
 pub mod queue;
 pub mod sleep_timer;
+
+pub use decoder::{decode_audio_file, DecodeError, DecodedAudio};
 
 pub use crossfade::{
     playback_crossfade_duration_ms, playback_crossfade_gains, playback_crossfade_progress,
