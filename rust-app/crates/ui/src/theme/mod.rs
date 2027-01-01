@@ -10,9 +10,19 @@
 //! * [`data`]: Metrolist's own theme data and pure logic — spacing, shape
 //!   radii, typography metrics, palette-style resolution, pure black
 //!   transformation and scheme legibility.
+//! * [`palette`]: TonalPalette/CorePalette, Score and the Celebi quantizer
+//!   (with Wu/Wsmeans internals of that revision), verified against the
+//!   upstream tests and conformance golden data.
+//! * [`scheme`]: dynamic scheme generation — ColorSpec SPEC_2025,
+//!   DynamicScheme with all 59 golden-data roles, MaterialDynamicColors and
+//!   the 9 scheme variants Metrolist's palette styles map to, verified
+//!   bit-exact against the upstream role golden data and differential
+//!   fuzzing against the pinned Java reference.
 
 pub mod color;
 pub mod data;
+pub mod palette;
+pub mod scheme;
 
 pub use color::{Cam16, ColorUtils, Contrast, Hct, HctSolver, MathUtils, ViewingConditions};
 pub use data::{
@@ -21,4 +31,9 @@ pub use data::{
     ShapeRadii, TextStyle, ThemePaletteStyle, ARTWORK_FALLBACK_SEED_COLOR, DEFAULT_THEME_COLOR,
     GRID_CELL_INSET, METROLIST_SHAPE_RADII, METROLIST_TYPOGRAPHY, MIN_CONTROL_CONTRAST,
     MIN_TEXT_CONTRAST, PURE_BLACK_ROLES,
+};
+pub use palette::{CorePalette, QuantizerCelebi, QuantizerResult, Score, TonalPalette};
+pub use scheme::{
+    ContrastCurve, DeltaConstraint, DislikeAnalyzer, DynamicScheme, MaterialDynamicColors,
+    Platform, Role, SpecVersion, TemperatureCache, ToneDeltaPair, TonePolarity, Variant,
 };
