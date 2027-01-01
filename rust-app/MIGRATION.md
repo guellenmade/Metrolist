@@ -402,6 +402,18 @@ Wichtiger Befund (im Moduldoc dokumentiert): Fixture-Zeilen mit Label `Fidelity|
 
 Gesamtstand: **501 Tests** (+1 ignored Live-Test), fmt/clippy grün.
 
+### 3.32 Theme-Port Slice 3: End-to-End-Verdrahtung und Artwork-Seed (2027-01-01)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `ui/src/theme/apply.rs` (Hauptagent, im Workspace verifiziert) | `generated_color_scheme`: Port von MaterialKolor `Color.toDynamicScheme` (ktx/DynamicScheme.kt) — mapping aller 9 `PaletteStyle`-Werte auf die Scheme-Varianten-Konstruktoren mit SPEC_2025 (Metrolist `generatedColorScheme`) und Platform PHONE (upstream `DynamicScheme.DEFAULT_PLATFORM`). `theme_color_scheme`: Port von CommonTheme.kt `themeColorScheme` — `validate_seed` (isOpaqueAndFinite → alpha=1-Retry), `sanitize_contrast` (coerceIn 0..1, nicht-finit → 0), `resolve_palette_style` mit aus `Hct::from_int(seed).chroma()` berechneter Chroma für den DYNAMIC+Artwork-Zweig (Kotlin: `Hct.fromInt(seedColor.toArgb()).chroma()`), Scheme-Generierung und Legibility-Fallback auf den Default-Seed (`seed == DefaultThemeColor || scheme.isLegible(isDark)`). `scheme_roles`: 19-Rollen-View (`ColorSchemeRoles`) aus einem `DynamicScheme` via `role_argb`. `select_artwork_seed_color`: Port von CommonTheme.kt — Bounded-Sampling auf max. 128x128 (`x = (index % sampleWidth) * width / sampleWidth`, `y = (index / sampleWidth) * height / sampleHeight` in Kotlin-Int-Arithmetik), Alpha < 128 Skip (`pixel ushr 24 < 128`), Opaque-Forcing (`pixel or 0xFF000000`), First-Seen-Order-Counts, `Score::score_with(&counts, 4, ARTWORK_FALLBACK_SEED_COLOR, true)[0]` (MaterialKolor-Transformer-Defaults desired=4/fallback=0xff4285f4/filter=true, Kotlin `.first()`); width/height <= 0 → DefaultThemeColor, keine validen Pixel → ArtworkFallbackSeedColor | 14 (Style-Mapping aller 9 Varianten gegen Direkt-Konstruktoren über alle 59 Rollen; theme_color_scheme == Direkt-Konstruktor für fixe Styles × light/dark; DYNAMIC ohne Artwork = TonalSpot; Chroma-Schwellen high→Vibrant, low→Neutral, mid→TonalSpot, Fallback-Seed→Monochrome; Legibility-Fallback-Entscheidung als extrahierte reine Funktion `needs_default_seed_fallback` mit synthetischen illegible Rollen + Default-Seed-Shortcircuit + Real-Scheme-Sanity; Sampling-Gitter (256x256→128x128=16384 Requests mit exakten Koordinaten (0,0)/(2,0)/(0,2)/(254,254); 100x50→5000); Alpha-Grenze 127→Skip/128→Keep+Opaque-Forcing; 2x2-Bild First-Seen-Counts [(A,2),(B,1),(C,1)] + Score-Konsistenz; Dimensionen <= 0; alle transparent → Fallback) |
+
+Dokumentierte Abweichungen (im Moduldoc): Rueckgabe ist das portierte `DynamicScheme` (59 Rollen) statt Compose-`ColorScheme`; `scheme_roles` extrahiert die 19-Rollen-View; mit u32-ARGB ist der Kotlin-Pfad `seed == null → DefaultThemeColor` unerreichbar (jedes u32 ist finit; alpha<1-Retry gelingt immer) — `validate_seed` spiegelt das, der `seed == DefaultThemeColor`-Shortcircuit bleibt exakt erhalten; die Kotlin-Open-Addressing-Hashtabelle von `selectArtworkSeedColor` ist Implementierungsdetail — der Port hält das beobachtbare Verhalten (First-Seen-Reihenfolge + Counts) mit HashMap+Vec; `rememberArtworkSeedColor` (Compose/Coil-Bildladung) und `getGradientColors` (HSV-Helper) nicht portiert (UI-Runtime). Die Legibility-Fallback-Entscheidung ist als reine Funktion `needs_default_seed_fallback` extrahiert, damit der Zweig ohne natürlich illegibles generiertes Scheme testbar ist.
+
+**Dynamic Color ist damit funktional komplett** (Farbkern → Paletten/Score/Quantizer → Scheme-Generierung → End-to-End-Verdrahtung inkl. Artwork-Seed).
+
+Gesamtstand: **515 Tests** (+1 ignored Live-Test), fmt/clippy grün.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,

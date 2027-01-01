@@ -18,11 +18,20 @@
 //!   the 9 scheme variants Metrolist's palette styles map to, verified
 //!   bit-exact against the upstream role golden data and differential
 //!   fuzzing against the pinned Java reference.
+//! * [`apply`]: the end-to-end wiring — `theme_color_scheme` (seed
+//!   validation, style resolution, scheme generation, legibility fallback),
+//!   `generated_color_scheme` (PaletteStyle -> variant mapping) and
+//!   `select_artwork_seed_color` (bounded artwork sampling + Score).
 
+pub mod apply;
 pub mod color;
 pub mod data;
 pub mod palette;
 pub mod scheme;
+
+pub use apply::{
+    generated_color_scheme, scheme_roles, select_artwork_seed_color, theme_color_scheme,
+};
 
 pub use color::{Cam16, ColorUtils, Contrast, Hct, HctSolver, MathUtils, ViewingConditions};
 pub use data::{
