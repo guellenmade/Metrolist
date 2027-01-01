@@ -1,5 +1,6 @@
 //! Metrolist desktop application entry point.
 
+use metrolist_ui::home::load_home;
 use metrolist_ui::shell::apply_theme;
 use metrolist_ui::slint::ComponentHandle;
 use metrolist_ui::theme::{Color, ThemePaletteStyle, DEFAULT_THEME_COLOR};
@@ -15,5 +16,7 @@ fn main() -> Result<(), metrolist_ui::slint::PlatformError> {
         true,
         ThemePaletteStyle::TonalSpot,
     );
+    // Anonymous home feed on a background thread (Home tab is the default).
+    load_home(&window);
     window.run()
 }

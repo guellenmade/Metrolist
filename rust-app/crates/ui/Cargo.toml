@@ -10,6 +10,7 @@ build = "build.rs"
 
 [dependencies]
 metrolist-core.workspace = true
+metrolist-youtube.workspace = true
 slint = { version = "1.19", default-features = false, features = [
     "std",
     "backend-winit",

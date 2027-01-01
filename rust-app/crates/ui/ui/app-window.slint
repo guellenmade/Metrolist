@@ -3,15 +3,18 @@
 //
 // Application shell: desktop navigation rail with the 5 top-level tabs
 // (HOME / LIBRARY / HISTORY / STATISTICS / LISTEN_TOGETHER, see
-// rust-app/docs/inventory/navigation.md) and a content placeholder.
+// rust-app/docs/inventory/navigation.md) and screen content. The HOME tab
+// shows the live anonymous home feed (home-view.slint, data from
+// home::load_home); other tabs are placeholders until their screen slices.
 //
 // Theme colors are set from Rust (shell::apply_theme) through the ported
 // Dynamic Color pipeline; the defaults below are the dark baseline so this
 // file also renders standalone. Tab labels are English placeholders until
 // the localization slice ports the composeResources strings (the string
 // keys live in shell::DESKTOP_TABS). Tab icons are geometric placeholders
-// until the icons slice ports the Material Symbol paths. Screens are
-// placeholders until the screen slices land (FEATURE_PARITY.md).
+// until the icons slice ports the Material Symbol paths.
+
+import { HomeView, HomeRow } from "home-view.slint";
 
 component NavTab inherits Rectangle {
     in property <string> label;
@@ -72,6 +75,13 @@ export component AppWindow inherits Window {
     in property <color> color-on-surface: #e6e0e9;
     in property <color> color-on-surface-variant: #cac4cf;
     in property <color> color-outline-variant: #49454e;
+    in property <color> color-primary: #cfbdfe;
+
+    // Home feed state (home::load_home): rows model, state (0 loading,
+    // 1 ready, 2 error) and error detail text.
+    in property <[HomeRow]> home-rows: [];
+    in property <int> home-state: 0;
+    in property <string> home-error-detail: "";
 
     property <int> current-tab: 0;
     callback tab-selected(int);
@@ -172,14 +182,23 @@ export component AppWindow inherits Window {
             horizontal-stretch: 1;
             background: color-background;
 
-            VerticalLayout {
+            if root.current-tab == 0 : HomeView {
+                rows: root.home-rows;
+                state: root.home-state;
+                error-detail: root.home-error-detail;
+                color-on-surface: root.color-on-surface;
+                color-on-surface-variant: root.color-on-surface-variant;
+                color-surface-container: root.color-surface-container;
+                color-primary: root.color-primary;
+            }
+
+            if root.current-tab != 0 : VerticalLayout {
                 alignment: center;
                 spacing: 12px;
                 padding: 24px;
 
                 Text {
-                    text: root.current-tab == 0 ? root.label-home :
-                          root.current-tab == 1 ? root.label-library :
+                    text: root.current-tab == 1 ? root.label-library :
                           root.current-tab == 2 ? root.label-history :
                           root.current-tab == 3 ? root.label-statistics :
                           root.label-together;

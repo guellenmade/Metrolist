@@ -1,0 +1,96 @@
+// Copyright (C) 2026 Metrolist contributors
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// Home screen view: shows the anonymous home feed shelves as a flattened
+// row list (Slint has no nested models; the horizontal carousel layout of
+// the original is a later polish slice). Data comes from Rust
+// (home::load_home) through the `rows` model; `state` selects loading /
+// ready / error presentation. Status texts are English placeholders until
+// the localization slice ports the composeResources strings.
+
+import { ListView } from "std-widgets.slint";
+
+// One flattened row: shelf header (kind 0) or item (kind 1).
+// Mirrors home::HomeRowData / home::ROW_SHELF_HEADER / home::ROW_ITEM.
+export struct HomeRow {
+    kind: int,
+    title: string,
+    subtitle: string,
+}
+
+export component HomeView inherits Rectangle {
+    in property <[HomeRow]> rows: [];
+    // 0 = loading, 1 = ready, 2 = error (home::STATE_*).
+    in property <int> state: 0;
+    in property <string> error-detail: "";
+    in property <color> color-on-surface: #e6e0e9;
+    in property <color> color-on-surface-variant: #cac4cf;
+    in property <color> color-surface-container: #211f24;
+    in property <color> color-primary: #cfbdfe;
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+
+        if root.state == 0 : VerticalLayout {
+            alignment: center;
+            Text {
+                text: "Loading home…";
+                font-size: 16px;
+                color: root.color-on-surface-variant;
+                horizontal-alignment: center;
+            }
+        }
+
+        if root.state == 2 : VerticalLayout {
+            alignment: center;
+            spacing: 8px;
+            Text {
+                text: "Could not load the home feed.";
+                font-size: 16px;
+                color: root.color-on-surface;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: root.error-detail;
+                font-size: 12px;
+                color: root.color-on-surface-variant;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+
+        if root.state == 1 : ListView {
+            vertical-stretch: 1;
+            for row in root.rows : Rectangle {
+                height: row.kind == 0 ? 44px : 60px;
+                background: row.kind == 0 ? transparent : root.color-surface-container;
+                border-radius: row.kind == 0 ? 0px : 12px;
+
+                VerticalLayout {
+                    padding-left: row.kind == 0 ? 4px : 12px;
+                    padding-right: 12px;
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: 2px;
+                    alignment: center;
+
+                    Text {
+                        text: row.title;
+                        font-size: row.kind == 0 ? 18px : 14px;
+                        font-weight: row.kind == 0 ? 700 : 400;
+                        color: row.kind == 0 ? root.color-primary : root.color-on-surface;
+                        overflow: elide;
+                    }
+
+                    if row.kind == 1 && row.subtitle != "" : Text {
+                        text: row.subtitle;
+                        font-size: 12px;
+                        color: root.color-on-surface-variant;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+    }
+}

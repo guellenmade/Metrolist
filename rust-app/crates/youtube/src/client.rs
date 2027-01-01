@@ -140,27 +140,64 @@ impl<T: HttpTransport> InnerTubeClient<T> {
 
     /// Builds the JSON `context` object the original sends with every
     /// Innertube request.
+    /// `hl`/`gl` context fields, omitted entirely when the locale could not
+    /// be derived (empty values) so the server applies its own default
+    /// instead of the client silently pinning a language (project rule: no
+    /// hardcoded locale fallbacks). Values are constrained to ASCII
+    /// alphanumerics by the locale derivation, so no JSON escaping is
+    /// needed here.
+    fn locale_json(&self) -> String {
+        let mut json = String::new();
+        if !self.content_language.is_empty() {
+            json.push_str(&format!(",\"hl\":\"{}\"", self.content_language));
+        }
+        if !self.content_country.is_empty() {
+            json.push_str(&format!(",\"gl\":\"{}\"", self.content_country));
+        }
+        json
+    }
+
+    /// The inner fields of the Innertube `client` context object (without
+    /// braces): `"clientName":"...","clientVersion":"..."[,"hl":"..."][,"gl":"..."]`.
+    /// Built with explicit push_str so the brace structure at the call sites
+    /// is unambiguous (the previous format!-based construction produced
+    /// malformed JSON for `browse_request` — caught by the live anonymous
+    /// fetch returning HTTP 400 while the substring-based mock tests stayed
+    /// green).
+    fn client_context_fields_json(&self) -> String {
+        let mut json = String::from("\"clientName\":\"");
+        json.push_str(&self.client_name);
+        json.push_str("\",\"clientVersion\":\"");
+        json.push_str(&self.client_version);
+        json.push('"');
+        json.push_str(&self.locale_json());
+        json
+    }
+
     pub fn context_json(&self) -> String {
-        format!(
-            "{{\"context\":{{\"client\":{{\"clientName\":\"{}\",\"clientVersion\":\"{}\",\"hl\":\"{}\",\"gl\":\"{}\"}}}}}}",
-            self.client_name, self.client_version, self.content_language, self.content_country
-        )
+        // {"context":{"client":{<fields>}}} — three opens, three closes.
+        let mut json = String::from("{\"context\":{\"client\":");
+        json.push('{');
+        json.push_str(&self.client_context_fields_json());
+        json.push_str("}}}");
+        json
     }
 
     /// Builds a `browse` request for a browse id (feed/library/etc.).
+    /// Body shape: `{"context":{"client":{<fields>}},"browseId":"..."[,"params":"..."]}`.
     pub fn browse_request(&self, browse_id: &str, params: Option<&str>) -> HttpRequest {
-        let mut body = format!(
-            "{{\"context\":{{\"client\":{{\"clientName\":\"{}\",\"clientVersion\":\"{}\",\"hl\":\"{}\",\"gl\":\"{}\"}}}},\"browseId\":\"{}\"",
-            self.client_name,
-            self.client_version,
-            self.content_language,
-            self.content_country,
-            browse_id
-        );
+        let mut body = String::from("{\"context\":{\"client\":");
+        body.push('{');
+        body.push_str(&self.client_context_fields_json());
+        body.push_str("}},\"browseId\":\"");
+        body.push_str(browse_id);
+        body.push('"');
         if let Some(params) = params {
-            body.push_str(&format!(",\"params\":\"{params}\""));
+            body.push_str(",\"params\":\"");
+            body.push_str(params);
+            body.push('"');
         }
-        body.push_str("}}");
+        body.push('}');
         HttpRequest::post(
             format!("{INNERTUBE_BASE_URL}/browse?key={}", self.api_key),
             body.into_bytes(),
@@ -267,6 +304,96 @@ mod tests {
         let request = client.browse_request("FEmusic_home", None);
         let body = String::from_utf8(request.body).expect("utf8");
         assert!(!body.contains("\"params\""), "{body}");
+    }
+
+    #[test]
+    fn empty_locale_omits_hl_and_gl_fields() {
+        let transport = MockTransport::returning(HttpResponse {
+            status: 200,
+            headers: vec![],
+            body: b"{}".to_vec(),
+        });
+        let client = InnerTubeClient::new(
+            transport,
+            "test-api-key",
+            CLIENT_NAME_WEB_REMIX,
+            CLIENT_VERSION_WEB_REMIX,
+            "",
+            "",
+        );
+        let request = client.browse_request("FEmusic_home", None);
+        let body = String::from_utf8(request.body).expect("utf8");
+        assert!(!body.contains("\"hl\""), "{body}");
+        assert!(!body.contains("\"gl\""), "{body}");
+        assert!(body.contains("\"clientName\":\"WEB_REMIX\""), "{body}");
+        // The context JSON stays valid JSON with the fields omitted.
+        assert!(serde_json::from_str::<serde_json::Value>(&client.context_json()).is_ok());
+    }
+
+    #[test]
+    fn partial_locale_includes_only_the_language() {
+        let transport = MockTransport::returning(HttpResponse {
+            status: 200,
+            headers: vec![],
+            body: b"{}".to_vec(),
+        });
+        let client = InnerTubeClient::new(
+            transport,
+            "test-api-key",
+            CLIENT_NAME_WEB_REMIX,
+            CLIENT_VERSION_WEB_REMIX,
+            "de",
+            "",
+        );
+        let body =
+            String::from_utf8(client.browse_request("FEmusic_home", None).body).expect("utf8");
+        assert!(body.contains("\"hl\":\"de\""), "{body}");
+        assert!(!body.contains("\"gl\""), "{body}");
+    }
+
+    #[test]
+    fn browse_request_body_is_valid_json_with_expected_structure() {
+        // Structure assertions via real JSON parsing: substring checks alone
+        // let a malformed body (misplaced braces) slip through, which the
+        // live anonymous fetch exposed as HTTP 400.
+        let transport = MockTransport::returning(HttpResponse {
+            status: 200,
+            headers: vec![],
+            body: b"{}".to_vec(),
+        });
+        let client = client(transport);
+        let request = client.browse_request("FEmusic_home", Some("param123"));
+        let body = String::from_utf8(request.body).expect("utf8");
+        let parsed: serde_json::Value =
+            serde_json::from_str(&body).expect("browse body must be valid JSON");
+        assert_eq!(parsed["browseId"], "FEmusic_home");
+        assert_eq!(parsed["params"], "param123");
+        assert_eq!(parsed["context"]["client"]["clientName"], "WEB_REMIX");
+        assert_eq!(
+            parsed["context"]["client"]["clientVersion"],
+            CLIENT_VERSION_WEB_REMIX
+        );
+        assert_eq!(parsed["context"]["client"]["hl"], "en");
+        assert_eq!(parsed["context"]["client"]["gl"], "US");
+    }
+
+    #[test]
+    fn context_json_is_valid_json_with_expected_structure() {
+        let transport = MockTransport::returning(HttpResponse {
+            status: 200,
+            headers: vec![],
+            body: b"{}".to_vec(),
+        });
+        let client = client(transport);
+        let parsed: serde_json::Value =
+            serde_json::from_str(&client.context_json()).expect("context must be valid JSON");
+        assert_eq!(parsed["context"]["client"]["clientName"], "WEB_REMIX");
+        assert_eq!(
+            parsed["context"]["client"]["clientVersion"],
+            CLIENT_VERSION_WEB_REMIX
+        );
+        assert_eq!(parsed["context"]["client"]["hl"], "en");
+        assert_eq!(parsed["context"]["client"]["gl"], "US");
     }
 
     #[test]
