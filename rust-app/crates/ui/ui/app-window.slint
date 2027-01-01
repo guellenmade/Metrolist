@@ -15,6 +15,7 @@
 // until the icons slice ports the Material Symbol paths.
 
 import { HomeView, HomeRow } from "home-view.slint";
+import { SearchView, SearchRow } from "search-view.slint";
 
 component NavTab inherits Rectangle {
     in property <string> label;
@@ -83,8 +84,18 @@ export component AppWindow inherits Window {
     in property <int> home-state: 0;
     in property <string> home-error-detail: "";
 
+    // Search state (search::load_search): rows model, state (0 idle,
+    // 1 loading, 2 ready, 3 error) and error detail text.
+    in property <[SearchRow]> search-rows: [];
+    in property <int> search-state: 0;
+    in property <string> search-error-detail: "";
+
+    // 0 = tab content, 1 = search results (opened from the search bar).
+    property <int> view: 0;
+
     property <int> current-tab: 0;
     callback tab-selected(int);
+    callback search-requested(string);
 
     // English placeholder labels (localization slice replaces these with
     // the ported composeResources strings; keys in shell::DESKTOP_TABS).
@@ -182,37 +193,99 @@ export component AppWindow inherits Window {
             horizontal-stretch: 1;
             background: color-background;
 
-            if root.current-tab == 0 : HomeView {
-                rows: root.home-rows;
-                state: root.home-state;
-                error-detail: root.home-error-detail;
-                color-on-surface: root.color-on-surface;
-                color-on-surface-variant: root.color-on-surface-variant;
-                color-surface-container: root.color-surface-container;
-                color-primary: root.color-primary;
-            }
+            VerticalLayout {
+                // Search bar (always visible; submitting opens the search
+                // view). The original has the M3 expressive search bar in
+                // the title bar plus a floating search overlay; this slice
+                // resolves the paradigm as an inline bar above the content
+                // (overlay paradigm is resolved in a later slice).
+                Rectangle {
+                    height: 56px;
+                    background: color-surface-container;
 
-            if root.current-tab != 0 : VerticalLayout {
-                alignment: center;
-                spacing: 12px;
-                padding: 24px;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        spacing: 8px;
+                        alignment: center;
 
-                Text {
-                    text: root.current-tab == 1 ? root.label-library :
-                          root.current-tab == 2 ? root.label-history :
-                          root.current-tab == 3 ? root.label-statistics :
-                          root.label-together;
-                    font-size: 28px;
-                    color: color-on-surface;
-                    horizontal-alignment: center;
+                        search_input := TextInput {
+                            horizontal-stretch: 1;
+                            font-size: 14px;
+                            color: root.color-on-surface;
+                            accepted => {
+                                root.view = 1;
+                                root.search-requested(self.text);
+                            }
+                        }
+                    }
+
+                    // Placeholder text (TextInput has no hint property in
+                    // Slint 1.19): overlaid on the input, hidden while the
+                    // field has text or focus. English placeholder until the
+                    // localization slice.
+                    Text {
+                        x: 16px;
+                        y: 0;
+                        width: parent.width - 32px;
+                        height: parent.height;
+                        text: "Search YouTube Music";
+                        font-size: 14px;
+                        color: root.color-on-surface-variant;
+                        vertical-alignment: center;
+                        visible: search_input.text == "" && !search_input.has-focus;
+                    }
                 }
 
-                Text {
-                    text: "Screen content is ported incrementally — see rust-app/FEATURE_PARITY.md";
-                    font-size: 14px;
-                    color: color-on-surface-variant;
-                    horizontal-alignment: center;
-                    wrap: word-wrap;
+                Rectangle {
+                    vertical-stretch: 1;
+                    background: color-background;
+
+                    if root.view == 1 : SearchView {
+                        rows: root.search-rows;
+                        state: root.search-state;
+                        error-detail: root.search-error-detail;
+                        query: search_input.text;
+                        color-on-surface: root.color-on-surface;
+                        color-on-surface-variant: root.color-on-surface-variant;
+                        color-surface-container: root.color-surface-container;
+                        color-primary: root.color-primary;
+                        close-requested => { root.view = 0; }
+                    }
+
+                    if root.view == 0 && root.current-tab == 0 : HomeView {
+                        rows: root.home-rows;
+                        state: root.home-state;
+                        error-detail: root.home-error-detail;
+                        color-on-surface: root.color-on-surface;
+                        color-on-surface-variant: root.color-on-surface-variant;
+                        color-surface-container: root.color-surface-container;
+                        color-primary: root.color-primary;
+                    }
+
+                    if root.view == 0 && root.current-tab != 0 : VerticalLayout {
+                        alignment: center;
+                        spacing: 12px;
+                        padding: 24px;
+
+                        Text {
+                            text: root.current-tab == 1 ? root.label-library :
+                                  root.current-tab == 2 ? root.label-history :
+                                  root.current-tab == 3 ? root.label-statistics :
+                                  root.label-together;
+                            font-size: 28px;
+                            color: color-on-surface;
+                            horizontal-alignment: center;
+                        }
+
+                        Text {
+                            text: "Screen content is ported incrementally — see rust-app/FEATURE_PARITY.md";
+                            font-size: 14px;
+                            color: color-on-surface-variant;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
                 }
             }
         }

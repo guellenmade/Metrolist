@@ -9,6 +9,7 @@ slint::include_modules!();
 
 pub mod home;
 pub mod locale;
+pub mod search;
 pub mod shell;
 pub mod theme;
 

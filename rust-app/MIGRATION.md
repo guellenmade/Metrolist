@@ -440,6 +440,19 @@ Gesamtstand: **518 Tests** (+1 ignored Live-Test), fmt/clippy grün, App-Binary 
 
 Gesamtstand: **529 Tests** (+2 ignored Live-Tests: Audio + Home), fmt/clippy grün, App-Binary baut, Live-Home-Fetch verifiziert.
 
+### 3.35 UI Slice 3: Search-Screen mit live anonymer Suche (2027-01-20)
+
+| Slice | Inhalt | Tests |
+|---|---|---|
+| `youtube/src/client.rs` (Hauptagent, erweitert) | `push_json_string` (JSON-Escaping für User-Input: `"`, `\`, Kontrollezeichen als `\u00xx`, UTF-8 passthrough), `search_request(query)` — Body `{"context":{"client":{<fields>}},"query":"..."}` mit escaptem Query, Endpunkt `/search?key=...`, Content-Type-Header; `search(query)` — execute + `body_text_limited(SMALL_RESPONSE_LIMIT)` (2-MiB-Kategorie des Originals) | 3 (Escape-Roundtrip: Query mit `"` `\` Newline Tab wird als valides JSON geparst und round-trippt unverändert; Transport-Ausführung + URL; Response-Limit → `ResponseTooLarge` bei 2 MiB + 1) |
+| `ui/src/search.rs` (Hauptagent, neu) | `fetch_search(query)` (anonym, Locale aus `content_locale`, öffentliche Key/Version-Konstanten aus home.rs wiederverwendet), `flatten_results` (Kind-Label aus `type_label` oder Kind-Name; Subtitle = Artists + optional Jahr + Play-Count, mit „ • “ verbunden), `to_slint_rows`, `load_search(window, query)` (Hintergrund-Thread + `upgrade_in_event_loop`, leerer Query wird ignoriert, Zustände idle/loading/ready/error) | 3 + 1 ignored live (Flatten mit/ohne type_label, Subtitle-Zusammenbau, Slint-Konvertierung; **Live-Test manuell grün**: „Daft Punk“ liefert Ergebnisse, 0,49 s) |
+| `ui/ui/search-view.slint` + `ui/ui/app-window.slint` (Hauptagent) | `SearchView` (Query-Anzeige, Zurück-Button `←` → `close-requested`, Loading/Error-Zustände, `ListView` über `SearchRow`-Model mit Kind-Label in `primary`, Titel, Subtitle) + AppWindow: immer sichtbare Suchleiste über dem Content (`search_input := TextInput` — Slint-ID-Syntax `name := Element`, kein `id:`-Property; Enter → `view = 1` + `search-requested(self.text)`; Placeholder-Text als Overlay-Text, da TextInput in Slint 1.19 kein `hint`/`placeholder` hat, sichtbar bei leerem/unfokussiertem Feld), `view`-Property (0 Tabs / 1 Suche), `SearchView` für view 1 mit `close-requested` → view 0 | — (Slint; keine kodierten UI-Tests laut Projekt-Regel) |
+| `ui/src/lib.rs` + `app/src/main.rs` (Hauptagent) | `pub mod search;`; main verdrahtet `on_search_requested` → `load_search` über `Weak::upgrade` | — |
+
+Dokumentierte Abweichungen/Grenzen: Suchleiste als Inline-Leiste über dem Content statt Original-TitleBar-Suchleiste + FloatingSearchOverlay (Overlay-Paradigma wird später endgültig aufgelöst); Suchergebnisse als abgeflachte vertikale Liste statt Original-Layout; Artwork/Dauer-Anzeige in Resultaten als spätere Polish-Slices; Status-Texte englische Platzhalter bis Lokalisierungs-Slice. Slint-Lektionen: Element-IDs als `name := Element { … }` (kein `id:`-Property, keine Bindestriche), TextInput hat in 1.19 kein `hint`/`placeholder` (Overlay-Text-Workaround), `self.text` im `accepted`-Handler referenziert das eigene Element. Edit-Lektion: beim Erweitern von Testblöcken Anker nicht mit der folgenden Funktionssignatur enden lassen (ein Edit entfernte kurz den Header von `browse_executes_through_transport_and_returns_body` — sofort erkannt und restauriert).
+
+Gesamtstand: **535 Tests** (+3 ignored Live-Tests: Audio, Home, Search — Home und Search manuell grün verifiziert), fmt/clippy grün, App-Binary baut.
+
 ## 4. Baseline-Screenshots des Originals — Status
 
 Schritt 5 des Auftrags ist **teilweise erfüllt** (Details in Abschnitt 3.5,

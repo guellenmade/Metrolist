@@ -119,6 +119,27 @@ pub struct InnerTubeClient<T: HttpTransport> {
     content_country: String,
 }
 
+/// Appends `value` as a quoted JSON string with the required escapes
+/// (`"`, `\` and control characters); other UTF-8 content passes through
+/// unchanged. Used for user-provided values like search queries.
+fn push_json_string(json: &mut String, value: &str) {
+    json.push('"');
+    for ch in value.chars() {
+        match ch {
+            '"' => json.push_str("\\\""),
+            '\\' => json.push_str("\\\\"),
+            '\n' => json.push_str("\\n"),
+            '\r' => json.push_str("\\r"),
+            '\t' => json.push_str("\\t"),
+            c if (c as u32) < 0x20 => {
+                json.push_str(&format!("\\u{:04x}", c as u32));
+            }
+            c => json.push(c),
+        }
+    }
+    json.push('"');
+}
+
 impl<T: HttpTransport> InnerTubeClient<T> {
     pub fn new(
         transport: T,
@@ -222,6 +243,31 @@ impl<T: HttpTransport> InnerTubeClient<T> {
         let request = self.browse_request(browse_id, params);
         let response = self.execute(&request)?;
         response.body_text_limited(FEED_RESPONSE_LIMIT)
+    }
+
+    /// Builds a `search` request for a query. The query is user input and is
+    /// JSON-escaped via [`push_json_string`]; the body shape is
+    /// `{"context":{"client":{<fields>}},"query":"..."}`.
+    pub fn search_request(&self, query: &str) -> HttpRequest {
+        let mut body = String::from("{\"context\":{\"client\":");
+        body.push('{');
+        body.push_str(&self.client_context_fields_json());
+        body.push_str("}},\"query\":");
+        push_json_string(&mut body, query);
+        body.push('}');
+        HttpRequest::post(
+            format!("{INNERTUBE_BASE_URL}/search?key={}", self.api_key),
+            body.into_bytes(),
+        )
+        .with_header("Content-Type", "application/json")
+    }
+
+    /// Executes a `search` request and returns the body text within the
+    /// small-response limit (the original's 2 MiB category).
+    pub fn search(&self, query: &str) -> Result<String, TransportError> {
+        let request = self.search_request(query);
+        let response = self.execute(&request)?;
+        response.body_text_limited(SMALL_RESPONSE_LIMIT)
     }
 }
 
@@ -394,6 +440,65 @@ mod tests {
         );
         assert_eq!(parsed["context"]["client"]["hl"], "en");
         assert_eq!(parsed["context"]["client"]["gl"], "US");
+    }
+
+    #[test]
+    fn search_request_body_is_valid_json_with_escaped_query() {
+        let transport = MockTransport::returning(HttpResponse {
+            status: 200,
+            headers: vec![],
+            body: b"{}".to_vec(),
+        });
+        let client = client(transport);
+        // User input with characters that must be JSON-escaped.
+        let query = "a\"b\\c\nd\te";
+        let request = client.search_request(query);
+        assert_eq!(
+            request.url,
+            format!("{INNERTUBE_BASE_URL}/search?key=test-api-key")
+        );
+        assert_eq!(request.method, "POST");
+        assert_eq!(request.header("Content-Type"), Some("application/json"));
+        let body = String::from_utf8(request.body).expect("utf8");
+        let parsed: serde_json::Value =
+            serde_json::from_str(&body).expect("search body must be valid JSON");
+        // The query round-trips through the escaping unchanged.
+        assert_eq!(parsed["query"], query);
+        assert_eq!(parsed["context"]["client"]["clientName"], "WEB_REMIX");
+    }
+
+    #[test]
+    fn search_executes_through_transport_and_returns_body() {
+        let transport = MockTransport::returning(HttpResponse {
+            status: 200,
+            headers: vec![],
+            body: b"{\"contents\":{}}".to_vec(),
+        });
+        let client = client(transport);
+        assert_eq!(
+            client.search("daft punk"),
+            Ok("{\"contents\":{}}".to_string())
+        );
+        let recorded = client.transport.requests.lock().unwrap();
+        assert_eq!(recorded.len(), 1);
+        assert!(recorded[0].url.contains("/search?key=test-api-key"));
+    }
+
+    #[test]
+    fn search_applies_the_small_response_limit() {
+        let transport = MockTransport::returning(HttpResponse {
+            status: 200,
+            headers: vec![],
+            body: vec![b'x'; SMALL_RESPONSE_LIMIT + 1],
+        });
+        let client = client(transport);
+        assert_eq!(
+            client.search("q"),
+            Err(TransportError::ResponseTooLarge {
+                size: SMALL_RESPONSE_LIMIT + 1,
+                limit: SMALL_RESPONSE_LIMIT
+            })
+        );
     }
 
     #[test]

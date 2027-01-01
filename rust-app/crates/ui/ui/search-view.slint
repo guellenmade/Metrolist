@@ -1,0 +1,121 @@
+// Copyright (C) 2026 Metrolist contributors
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// Search results view: shows the results of an anonymous Innertube search
+// as a flattened row list (data from Rust search::load_search through the
+// `rows` model). The search input itself lives in the app window's top bar;
+// this view shows the query, a back affordance and the results.
+// Status texts are English placeholders until the localization slice.
+
+import { ListView } from "std-widgets.slint";
+
+// One flattened search result row. Mirrors search::SearchRowData.
+export struct SearchRow {
+    kind: string,
+    title: string,
+    subtitle: string,
+}
+
+export component SearchView inherits Rectangle {
+    in property <[SearchRow]> rows: [];
+    // 0 = idle, 1 = loading, 2 = ready, 3 = error (search::STATE_*).
+    in property <int> state: 0;
+    in property <string> error-detail: "";
+    in property <string> query: "";
+    in property <color> color-on-surface: #e6e0e9;
+    in property <color> color-on-surface-variant: #cac4cf;
+    in property <color> color-surface-container: #211f24;
+    in property <color> color-primary: #cfbdfe;
+    callback close-requested;
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+
+        HorizontalLayout {
+            height: 40px;
+            spacing: 12px;
+            alignment: center;
+
+            Text {
+                text: "←";
+                font-size: 20px;
+                color: root.color-on-surface;
+                vertical-alignment: center;
+                TouchArea {
+                    clicked => { root.close-requested(); }
+                }
+            }
+
+            Text {
+                text: root.query;
+                font-size: 18px;
+                font-weight: 700;
+                color: root.color-on-surface;
+                horizontal-stretch: 1;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+        }
+
+        if root.state == 1 : Text {
+            text: "Searching…";
+            font-size: 16px;
+            color: root.color-on-surface-variant;
+            horizontal-alignment: center;
+        }
+
+        if root.state == 3 : VerticalLayout {
+            spacing: 8px;
+            Text {
+                text: "Search failed.";
+                font-size: 16px;
+                color: root.color-on-surface;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: root.error-detail;
+                font-size: 12px;
+                color: root.color-on-surface-variant;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+
+        if root.state == 2 : ListView {
+            vertical-stretch: 1;
+            for row in root.rows : Rectangle {
+                height: 60px;
+                background: root.color-surface-container;
+                border-radius: 12px;
+
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 2px;
+                    alignment: center;
+
+                    Text {
+                        text: row.kind;
+                        font-size: 11px;
+                        color: root.color-primary;
+                        overflow: elide;
+                    }
+
+                    Text {
+                        text: row.title;
+                        font-size: 14px;
+                        color: root.color-on-surface;
+                        overflow: elide;
+                    }
+
+                    if row.subtitle != "" : Text {
+                        text: row.subtitle;
+                        font-size: 12px;
+                        color: root.color-on-surface-variant;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+    }
+}
